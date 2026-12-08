@@ -122,3 +122,62 @@ test("入れた事実は書き換えられない(元の値は変わらない)", 
   applyEvent(EMPTY_FACTS, { type: "user.typing" }, 5, cfg);
   assert.deepEqual(EMPTY_FACTS, before);
 });
+
+// ---- 1-5: 時間の境目 ----
+
+// 事実に対して、時刻を細かく刻んで expire を呼ぶ
+function stepExpire(start: Facts, from: number, to: number, step: number) {
+  let facts = start;
+  const notices: EngineNotice[] = [];
+  for (let t = from; t <= to; t += step) {
+    const r = expire(facts, t, cfg);
+    facts = r.facts;
+    notices.push(...r.notices);
+  }
+  return { facts, notices };
+}
+
+test("大きく時間が飛んでも、取りこぼさず全部片づく", () => {
+  const { facts } = run([
+    [0, { type: "user.typing" }],
+    [0, { type: "tool.started", id: "t1", kind: "research" }],
+  ]);
+  const r = expire(facts, 10 * 60_000, cfg);
+  assert.equal(r.facts.typingUntil, null);
+  assert.deepEqual(r.facts.tools, []);
+  assert.equal(r.facts.lastActivityAt, null); // ツール失効から数え直した上で、会話も閉じた
+  assert.deepEqual(r.notices, closed);
+});
+
+test("同時に切れても、知らせは1回だけ", () => {
+  const { facts } = run([[0, { type: "user.typing" }]]);
+  const at = cfg.conversationTimeoutMs;
+  const first = expire(facts, at, cfg);
+  assert.deepEqual(first.notices, closed);
+  assert.deepEqual(expire(first.facts, at + 1000, cfg).notices, []); // もう一度呼んでも出ない
+});
+
+test("刻んで進めても、一度に飛ばしても同じ結果", () => {
+  const { facts } = run([
+    [0, { type: "user.typing" }],
+    [1000, { type: "tool.started", id: "t1", kind: "write" }],
+    [1500, { type: "tool.finished", id: "t1", ok: true }],
+  ]);
+  const end = 5 * 60_000;
+  const stepped = stepExpire(facts, 1500, end, 500);
+  const jumped = expire(facts, end, cfg);
+  assert.deepEqual(stepped.facts, jumped.facts);
+  assert.deepEqual(stepped.notices, jumped.notices);
+});
+
+test("ツールが失効する時刻に会話の期限が重なっても、数え直しが優先される", () => {
+  // 会話の最後の操作が 0、ツールは 0 に開始。ツール失効(120秒)後に、そこから60秒数え直す。
+  const { facts } = run([
+    [0, { type: "user.sent", farewell: false }],
+    [0, { type: "tool.started", id: "t1", kind: "task" }],
+    [0, { type: "reply.ended", ok: true }],
+  ]);
+  const at = cfg.toolExpiryMs + cfg.conversationTimeoutMs;
+  assert.deepEqual(expire(facts, at - 1, cfg).notices, []);
+  assert.deepEqual(expire(facts, at, cfg).notices, closed);
+});
