@@ -1,0 +1,42 @@
+# 開発と本番で共通。開発用の上書きは compose.dev.yaml。
+# 秘密(API_SERVER_KEY、HOOK_SECRET)は .env に置く(.env.example を参照)。
+name: ojousama
+
+services:
+  hermes:
+    # 版は固定する。更新するときは、この行を書き換えて作り直す。
+    image: nousresearch/hermes-agent:v0.23.6
+    command: gateway run
+    restart: unless-stopped
+    # ホストへは公開しない(ports を書かない)。コアの箱からだけ見える。
+    environment:
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: "0.0.0.0"   # 箱の中の設定。ホストへは公開しない
+      API_SERVER_KEY: ${API_SERVER_KEY:?.env に API_SERVER_KEY を書いてください}
+      OJO_HOOK_SECRET: ${HOOK_SECRET:?.env に HOOK_SECRET を書いてください}
+    volumes:
+      - hermes-data:/opt/data
+      - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/opt/data/config.yaml:ro
+    depends_on:
+      core:
+        condition: service_healthy   # 通知の受け口を先に立てる
+
+  core:
+    build: ./core
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      HERMES_URL: http://hermes:8642
+      HERMES_API_KEY: ${API_SERVER_KEY:?}
+      HOOK_SECRET: ${HOOK_SECRET:?}
+    # ホストの 127.0.0.1 にだけ公開する。Tailscale へはホスト側の tailscale serve で出す。
+    ports:
+      - "127.0.0.1:${CORE_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  hermes-data:

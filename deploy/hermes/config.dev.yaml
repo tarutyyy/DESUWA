@@ -1,0 +1,12 @@
+# Hermes の箱の設定(開発用)。偽のモデルにつなぐ。
+model:
+  provider: custom
+  default: mock-model
+  base_url: http://fake-llm:9001/v1
+  api_key: none
+hooks:
+  outbound:
+    - name: core
+      url: http://core:8080/hook
+      events: [on_session_start, on_session_end, pre_llm_call, pre_tool_call, post_tool_call]
+      secret_env: OJO_HOOK_SECRET

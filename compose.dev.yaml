@@ -1,0 +1,23 @@
+# 開発用の上書き。使い方: docker compose -f compose.yaml -f compose.dev.yaml up
+# (COMPOSE_FILE=compose.yaml:compose.dev.yaml を .env に書けば、-f は省略できる)
+services:
+  hermes:
+    volumes:
+      - ./deploy/hermes/config.dev.yaml:/opt/data/config.yaml:ro
+    depends_on:
+      fake-llm:
+        condition: service_started
+
+  core:
+    # ソースを箱へ見せて、変更したら自動で再起動する。
+    volumes:
+      - ./core/src:/app/src
+      - ./core/dev:/app/dev
+    command: ["node", "--watch", "src/main.ts"]
+
+  # 試験用の偽のモデル。本物のモデルを使わずに、流れだけを確かめる。
+  fake-llm:
+    build: ./core
+    volumes:
+      - ./core/dev:/app/dev
+    command: ["node", "dev/fake-llm.ts"]

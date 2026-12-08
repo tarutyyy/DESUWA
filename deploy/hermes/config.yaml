@@ -1,0 +1,9 @@
+# Hermes の箱の設定(本番用)。箱の /opt/data/config.yaml に読み取り専用で渡す。
+# model: は運用先で決める(未決。段階5の前)。ここでは通知の設定だけ。
+hooks:
+  outbound:
+    - name: core
+      url: http://core:8080/hook
+      # on_stream_delta は購読しない(数が多すぎて取りこぼすため)
+      events: [on_session_start, on_session_end, pre_llm_call, pre_tool_call, post_tool_call]
+      secret_env: OJO_HOOK_SECRET
