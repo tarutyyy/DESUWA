@@ -8,7 +8,7 @@ import type { EngineConfig } from "./engine/config.ts";
 import { createEngine } from "./engine/engine.ts";
 import { makeClassifier } from "./engine/kinds.ts";
 import { createChatHandler, MAX_CHAT_BODY_BYTES } from "./chat-handler.ts";
-import type { ChatMessage } from "./chat-handler.ts";
+import { createChatFlow } from "./chat-flow.ts";
 import { createChatStream } from "./chat-stream.ts";
 import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
@@ -24,7 +24,6 @@ export type AppDeps = {
   timers?: Timers; // 駆動役のタイマー
   log?: (message: string) => void;
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
-  onChatMessage?: (message: ChatMessage) => void; // 受け付けた発言の渡し先。3-1 では未接続(省略可)
 };
 
 type Channel = ReturnType<typeof createStateStream>;
@@ -63,11 +62,11 @@ export function createApp(deps: AppDeps) {
     onEvent: (event) => driver.submit(event),
   });
   const chatStream = createChatStream({ log });
-  const chat = createChatHandler({
-    maxChars: deps.maxChatChars,
-    log,
-    onMessage: deps.onChatMessage ?? (() => {}),
+  const chatFlow = createChatFlow({
+    submit: (event) => driver.submit(event),
+    farewellPhrases: deps.engineConfig.farewellPhrases,
   });
+  const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => chatFlow.handle(m) });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
   const server: Server = createServer(async (req, res) => {

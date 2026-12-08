@@ -73,23 +73,40 @@ test("【場面8】再起動すると待機中から始まる。前の状態も�
 const say = (base: string, text: string) =>
   fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }] }) });
 
-test("/chat: 正しい発言は 202 で受け付け、渡し先に届く。断る場合は発言を渡さない", async () => {
-  const got: string[] = [];
-  const app = createApp({
-    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 5,
-    onChatMessage: (m) => got.push(m.parts[0].text),
-  });
+test("/chat: 正しい発言は 202 で受け付け、お話中になる。断った発言は、エンジンに届かない", async () => {
+  let t = 1_000_000; // 時計は試験が進める(起動直後の動作は、最低1.5秒は見せる決まりのため)
+  const app = createApp({ hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 5, now: () => t });
   await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   try {
-    assert.equal((await say(base, "こんにちは")).status, 202);
     assert.equal((await say(base, "こんにちはー")).status, 413); // 6字
     assert.equal((await say(base, "  ")).status, 400);
     assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "{" })).status, 400);
     assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "x".repeat(600 * 1024) })).status, 413);
     assert.equal((await fetch(`${base}/chat`)).status, 405);
-    assert.deepEqual(got, ["こんにちは"]);
-    assert.equal(app.driver.current().mode, "idle"); // 3-1 では、発言はエンジンに届かない
+    assert.equal(app.driver.current().mode, "idle"); // 断った発言では、何も起きない
+    t += 2000;
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    assert.equal(app.driver.current().mode, "talk"); // 3-2: 発言を受けるとお話中になる(戻すのは 3-6)
+    assert.equal((await firstState(base)).mode, "talk");
+  } finally {
+    await app.stop();
+  }
+});
+
+test("/chat: 終わりの定型文は印つきで届く。返事が終わると、会話が閉じて待機に戻る", async () => {
+  let t = 1_000_000;
+  const app = createApp({ hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, now: () => t });
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  try {
+    const closed: string[] = [];
+    t += 2000;
+    app.driver.onNotice((n) => closed.push(n.type));
+    assert.equal((await say(base, "バイバイ、 またあとでね。")).status, 202);
+    assert.equal(app.driver.current().mode, "talk");
+    app.driver.submit({ type: "reply.ended", ok: true }); // 本来は 3-6 で、コアが出す
+    assert.deepEqual(closed, ["conversation.closed"]); // 定型文の印が効いている
   } finally {
     await app.stop();
   }
