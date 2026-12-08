@@ -4,33 +4,10 @@ import { DEFAULT_CONFIG as cfg } from "./engine/config.ts";
 import { createEngine } from "./engine/engine.ts";
 import type { EngineEvent, EngineNotice, EngineState } from "./engine/types.ts";
 import { createDriver, MAX_WAIT_MS } from "./driver.ts";
-
-// 偽の時計とタイマー。advance(ms) で時間を進め、期限が来たタイマーを順に動かす。
-function fake() {
-  let t = 1_000_000;
-  let nextId = 1;
-  const pending = new Map<number, { at: number; fn: () => void }>();
-  const delays: number[] = [];
-  const timers = {
-    set: (fn: () => void, ms: number) => { const id = nextId++; delays.push(ms); pending.set(id, { at: t + ms, fn }); return id; },
-    clear: (h: unknown) => { pending.delete(h as number); },
-  };
-  const advance = (ms: number) => {
-    const end = t + ms;
-    for (;;) {
-      const due = [...pending.entries()].filter(([, p]) => p.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-      if (!due) break;
-      pending.delete(due[0]);
-      t = Math.max(t, due[1].at);
-      due[1].fn();
-    }
-    t = end;
-  };
-  return { now: () => t, timers, advance, pending, delays, set: (v: number) => { t = v; } };
-}
+import { fakeClock } from "../test/fake-clock.ts";
 
 function setup(config = cfg) {
-  const clock = fake();
+  const clock = fakeClock();
   let seed = 7;
   const rng = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const engine = createEngine({ config, rng, now: clock.now() });

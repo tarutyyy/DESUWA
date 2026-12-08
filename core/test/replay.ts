@@ -35,14 +35,18 @@ function toEvents(f: Fixture, r: Fixture["records"][number]): EngineEvent[] {
   }
 }
 
+// 決まった順に値を返す乱数(試験用)。同じ種なら同じ並び。
+export function makeRng(seed = 1) {
+  return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+}
+
 export type LogEntry = { t: number; state: EngineState; notices: EngineNotice[] };
 
 // 再生する。出来事の合間は、nextWakeAt の時刻で advance する(本番の時計役と同じ)。
 // 最後の通知のあと、tailMs だけ時間を進めて、時間切れなども確かめる。
 export function replay(f: Fixture, opts: { config?: EngineConfig; tailMs?: number } = {}) {
   const config = opts.config ?? DEFAULT_CONFIG;
-  let seed = 1;
-  const rng = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const rng = makeRng();
   const e = createEngine({ config, rng, now: -60_000 }); // 十分前から待機していた
   const log: LogEntry[] = [{ t: -60_000, state: e.snapshot(), notices: [] }];
 

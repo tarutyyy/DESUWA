@@ -5,29 +5,7 @@ import { createEngine } from "./engine/engine.ts";
 import { createDriver } from "./driver.ts";
 import { createStateStream, KEEPALIVE_MS, MAX_CONNECTIONS, MAX_PENDING_BYTES } from "./state-stream.ts";
 import type { Sink } from "./state-stream.ts";
-
-// 偽の時計。set/clear は、一定間隔のタイマーも1回のタイマーも同じ表で扱う(間隔かどうかは every で区別)。
-function fake() {
-  let t = 1_000_000, id = 1;
-  const items = new Map<number, { at: number; fn: () => void; every: number | null }>();
-  const mk = (every: boolean) => ({
-    set: (fn: () => void, ms: number) => { const k = id++; items.set(k, { at: t + ms, fn, every: every ? ms : null }); return k; },
-    clear: (h: unknown) => { items.delete(h as number); },
-  });
-  const advance = (ms: number) => {
-    const end = t + ms;
-    for (;;) {
-      const due = [...items.entries()].filter(([, p]) => p.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-      if (!due) break;
-      const [k, p] = due;
-      t = Math.max(t, p.at);
-      if (p.every === null) items.delete(k); else p.at += p.every;
-      p.fn();
-    }
-    t = end;
-  };
-  return { now: () => t, once: mk(false), repeat: mk(true), advance, count: () => items.size };
-}
+import { fakeClock } from "../test/fake-clock.ts";
 
 function fakeSink(opts: { ok?: boolean; pending?: number; throws?: boolean } = {}) {
   const chunks: string[] = [];
@@ -41,7 +19,7 @@ function fakeSink(opts: { ok?: boolean; pending?: number; throws?: boolean } = {
 }
 
 function setup(over: { maxConnections?: number } = {}) {
-  const clock = fake();
+  const clock = fakeClock();
   let seed = 3;
   const rng = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const engine = createEngine({ config: cfg, rng, now: clock.now() });
