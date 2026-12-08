@@ -1,0 +1,14 @@
+# 調査ログ(会話本文を含むため管理しない)
+lab/*.jsonl
+
+# 秘密・環境依存
+.env
+.env.*
+!.env.example
+*.key
+config.local.*
+
+# ビルド・依存
+node_modules/
+dist/
+*.log
