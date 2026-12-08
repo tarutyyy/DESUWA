@@ -1,6 +1,8 @@
 // エンジンの設定(時間はすべてミリ秒)。初期値は仮。動かしながら調整する。
 import { readFileSync } from "node:fs";
 import { normalizeForFarewell } from "./farewell.ts";
+import { TOOL_KINDS } from "./types.ts";
+import type { ToolKind } from "./types.ts";
 
 export type EngineConfig = {
   conversationTimeoutMs: number; // 会話が終わったとみなすまでの無操作時間
@@ -11,6 +13,7 @@ export type EngineConfig = {
   expressionRevertMs: number; // 表情が通常へ戻るまでの時間
   toolExpiryMs: number; // ツール終了の通知が来ないときの打ち切り時間
   farewellPhrases: string[]; // 終わりの定型文(コアが判定に使う)
+  toolKinds: Record<string, ToolKind>; // ツール名 → 種類。組み込みの表より優先。あとから足す用
 };
 
 export const DEFAULT_CONFIG: EngineConfig = {
@@ -22,6 +25,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
   expressionRevertMs: 5_000,
   toolExpiryMs: 120_000,
   farewellPhrases: ["バイバイ、またあとでね"],
+  toolKinds: {},
 };
 
 // 一部だけ書かれた設定を、初期値で埋めて検査する。
@@ -33,7 +37,7 @@ export function resolveConfig(input: unknown = {}): EngineConfig {
   for (const key of Object.keys(given)) {
     if (!(key in DEFAULT_CONFIG)) throw new Error(`知らない設定項目です: ${key}`);
   }
-  const out: Record<string, unknown> = { ...DEFAULT_CONFIG, farewellPhrases: [...DEFAULT_CONFIG.farewellPhrases] };
+  const out: Record<string, unknown> = { ...DEFAULT_CONFIG, farewellPhrases: [...DEFAULT_CONFIG.farewellPhrases], toolKinds: {} };
   if ("farewellPhrases" in given) {
     const v = given.farewellPhrases;
     if (!Array.isArray(v) || v.length === 0 || v.some((p) => typeof p !== "string" || normalizeForFarewell(p) === "")) {
@@ -41,8 +45,23 @@ export function resolveConfig(input: unknown = {}): EngineConfig {
     }
     out.farewellPhrases = [...v];
   }
+  if ("toolKinds" in given) {
+    const v = given.toolKinds;
+    if (typeof v !== "object" || v === null || Array.isArray(v)) {
+      throw new Error(`toolKinds は「ツール名: 種類」のオブジェクトにしてください: ${JSON.stringify(v)}`);
+    }
+    const kinds: Record<string, ToolKind> = {};
+    for (const [name, kind] of Object.entries(v)) {
+      if (name === "__proto__") throw new Error("toolKinds に __proto__ は使えません");
+      if (!(TOOL_KINDS as readonly unknown[]).includes(kind)) {
+        throw new Error(`toolKinds.${name} は ${TOOL_KINDS.join(" / ")} のどれかにしてください: ${JSON.stringify(kind)}`);
+      }
+      kinds[name] = kind as ToolKind;
+    }
+    out.toolKinds = kinds;
+  }
   for (const key of Object.keys(DEFAULT_CONFIG)) {
-    if (key === "farewellPhrases" || !(key in given)) continue;
+    if (key === "farewellPhrases" || key === "toolKinds" || !(key in given)) continue;
     const v = given[key];
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
       throw new Error(`${key} は0以上の数値にしてください: ${JSON.stringify(v)}`);

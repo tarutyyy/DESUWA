@@ -36,3 +36,15 @@ test("ファイルから読む。無ければ初期値、壊れていればエ�
   writeFileSync(join(dir, "bad.json"), "{");
   assert.throws(() => loadConfig(join(dir, "bad.json")), /JSON/);
 });
+
+test("toolKinds: 足した名前を読める。種類が違う・形が違うとエラー", () => {
+  assert.deepEqual(DEFAULT_CONFIG.toolKinds, {});
+  assert.deepEqual(resolveConfig({ toolKinds: { my_tool: "write" } }).toolKinds, { my_tool: "write" });
+  assert.throws(() => resolveConfig({ toolKinds: { my_tool: "fly" } }), /toolKinds\.my_tool/);
+  assert.throws(() => resolveConfig({ toolKinds: ["a"] }), /toolKinds/);
+  assert.throws(() => resolveConfig({ toolKinds: null }), /toolKinds/);
+  assert.throws(() => resolveConfig(JSON.parse('{"toolKinds":{"__proto__":"task"}}')), /__proto__/);
+  // 初期値を書き換えられない
+  resolveConfig({}).toolKinds.x = "task";
+  assert.deepEqual(DEFAULT_CONFIG.toolKinds, {});
+});

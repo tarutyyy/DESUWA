@@ -36,3 +36,18 @@ export function isKnownTool(name: string | null | undefined): boolean {
   if (!name) return false;
   return Object.hasOwn(EXACT, name) || PREFIX.some(([p]) => name.startsWith(p));
 }
+
+// 設定(engine.json の toolKinds)で足した名前を、組み込みの表より優先する分類を作る。
+// 部品には、この関数を引数で渡す(部品は設定を読まない)。
+export type ToolClassifier = {
+  classify: (name: string | null | undefined) => ToolKind;
+  isKnown: (name: string | null | undefined) => boolean;
+};
+
+export function makeClassifier(overrides: Record<string, ToolKind> = {}): ToolClassifier {
+  const has = (name: string) => Object.hasOwn(overrides, name);
+  return {
+    classify: (name) => (name && has(name) ? overrides[name]! : classifyTool(name)),
+    isKnown: (name) => (!!name && has(name)) || isKnownTool(name),
+  };
+}

@@ -7,6 +7,6 @@
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts",
     "smoke": "node src/smoke.ts",
-    "test": "node --test src/engine/ test/"
+    "test": "node --test src/ test/"
   }
 }
