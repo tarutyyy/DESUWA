@@ -1,0 +1,11 @@
+{
+  "name": "ojousama-core",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "smoke": "node src/smoke.ts"
+  }
+}
