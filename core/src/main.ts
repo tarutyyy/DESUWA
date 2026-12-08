@@ -1,30 +1,13 @@
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { config } from "./config.ts";
 import { loadConfig } from "./engine/config.ts";
 import { createEngine } from "./engine/engine.ts";
 import { makeClassifier } from "./engine/kinds.ts";
 import { createDriver } from "./driver.ts";
+import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
-
-// 上限を1バイトでも超えたら、そこで読むのをやめる。
-function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (c: Buffer) => {
-      size += c.length;
-      if (size > max) {
-        resolve(Buffer.alloc(max + 1)); // 大きすぎる印(中身は使わない)
-        req.destroy();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
-}
+import { headerOne, readBody } from "./http-util.ts";
 
 const engineConfig = loadConfig(join(import.meta.dirname, "..", "config", "engine.json"));
 const engine = createEngine({ config: engineConfig, rng: Math.random, now: Date.now() });
@@ -38,6 +21,8 @@ const hook = createHookHandler({
   onEvent: (event) => driver.submit(event),
 });
 
+const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log: (m) => console.log(m) });
+
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
@@ -47,14 +32,18 @@ const server = createServer(async (req, res) => {
   if (req.method === "POST" && req.url === "/hook") {
     const body = await readBody(req, MAX_BODY_BYTES);
     const h = req.headers;
-    const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
     const { status } = hook.handle({
       body,
-      signature: one(h["x-hermes-signature-256"]),
-      eventName: one(h["x-hermes-event"]),
-      deliveryId: one(h["x-hermes-delivery"]),
+      signature: headerOne(h["x-hermes-signature-256"]),
+      eventName: headerOne(h["x-hermes-event"]),
+      deliveryId: headerOne(h["x-hermes-delivery"]),
     });
     res.writeHead(status).end();
+    return;
+  }
+  if (req.url === "/events") {
+    const body = await readBody(req, MAX_EVENTS_BODY_BYTES);
+    res.writeHead(events.handle({ method: req.method, body }).status).end();
     return;
   }
   res.writeHead(404).end();
