@@ -6,6 +6,7 @@ import { loadConfig } from "./engine/config.ts";
 const app = createApp({
   hookSecret: config.hookSecret,
   engineConfig: loadConfig(join(import.meta.dirname, "..", "config", "engine.json")),
+  hermes: { baseUrl: config.hermesUrl, apiKey: config.hermesApiKey },
   maxChatChars: config.maxChatChars,
   log: (m) => console.log(m),
 });

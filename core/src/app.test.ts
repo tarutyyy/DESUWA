@@ -165,3 +165,58 @@ test("大きすぎる通信には、切断ではなく 413 が返る(/hook・/ev
     await app.stop();
   }
 });
+
+test("/chat → Hermes: 受け付けた発言ごとに、名札つきで run の開始が1回だけ頼まれる。断った発言では頼まれない", async () => {
+  const sent: { url: string; body: { input: string; session_id: string } }[] = [];
+  const results: string[] = [];
+  let t = 1_000_000;
+  const app = createApp({
+    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 10, now: () => t,
+    hermes: {
+      baseUrl: "http://hermes:8642", apiKey: "k",
+      fetch: (async (url: string, init: RequestInit) => {
+        sent.push({ url, body: JSON.parse(init.body as string) });
+        return Response.json({ run_id: `run_${sent.length}`, status: "started", replayed: false }, { status: 202 });
+      }) as unknown as typeof fetch,
+    },
+    onRunStarted: (turn, r) => results.push(`${turn.sessionId}:${r.ok ? r.runId : r.reason}`),
+  });
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await say(base, "ながすぎるはつげんですよ")).status, 413);
+    assert.equal((await say(base, "")).status, 400);
+    assert.equal(sent.length, 0);
+    t += 2000;
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    assert.equal((await say(base, "つづき")).status, 202);
+    for (let i = 0; results.length < 2 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0]!.url, "http://hermes:8642/v1/runs");
+    assert.equal(sent[0]!.body.input, "こんにちは");
+    assert.equal(sent[1]!.body.input, "つづき");
+    assert.equal(sent[0]!.body.session_id, sent[1]!.body.session_id); // 同じ会話は同じ名札
+    assert.match(sent[0]!.body.session_id, /^desuwa-/);
+    assert.deepEqual(results, [`${sent[0]!.body.session_id}:run_1`, `${sent[0]!.body.session_id}:run_2`]);
+  } finally {
+    await app.stop();
+  }
+});
+
+test("/chat → Hermes: Hermes が失敗しても /chat は 202 のまま。失敗は結果として返る", async () => {
+  const results: string[] = [];
+  const app = createApp({
+    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG,
+    hermes: { baseUrl: "http://h", apiKey: "k", sleep: async () => {}, fetch: (async () => Response.json({ error: { code: "bad_key" } }, { status: 401 })) as unknown as typeof fetch },
+    onRunStarted: (_t, r) => results.push(r.ok ? "ok" : r.reason),
+  });
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    for (let i = 0; results.length < 1 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(results, ["auth"]);
+  } finally {
+    await app.stop();
+  }
+});

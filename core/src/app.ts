@@ -10,7 +10,10 @@ import { createEngine } from "./engine/engine.ts";
 import { makeClassifier } from "./engine/kinds.ts";
 import { createChatHandler, MAX_CHAT_BODY_BYTES } from "./chat-handler.ts";
 import { createChatFlow } from "./chat-flow.ts";
+import type { ChatTurn } from "./chat-flow.ts";
 import { createChatStream } from "./chat-stream.ts";
+import { createHermesClient } from "./hermes-client.ts";
+import type { StartRunResult } from "./hermes-client.ts";
 import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 import { headerOne, readBody, replyStatus } from "./http-util.ts";
@@ -25,6 +28,8 @@ export type AppDeps = {
   timers?: Timers; // 駆動役のタイマー
   log?: (message: string) => void;
   newSessionId?: () => string; // セッションの名札の作り方(試験で差し替える)
+  hermes?: { baseUrl: string; apiKey: string; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; newKey?: () => string };
+  onRunStarted?: (turn: ChatTurn, result: StartRunResult) => void; // run の開始の結果。3-5 でつなぐ
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
 
@@ -64,10 +69,21 @@ export function createApp(deps: AppDeps) {
     onEvent: (event) => driver.submit(event),
   });
   const chatStream = createChatStream({ log });
+  // Hermes へ発言を渡して run を始める。結果は onRunStarted へ(3-5 で、返事の受信につなぐ)。
+  const hermes = deps.hermes ? createHermesClient({ ...deps.hermes, log }) : null;
+  const deliver = hermes
+    ? (turn: ChatTurn) => {
+        void hermes
+          .startRun({ input: turn.message.parts[0].text, sessionId: turn.sessionId })
+          .then((r) => deps.onRunStarted?.(turn, r))
+          .catch((e) => log(`hermes: 結果の受け渡しで失敗: ${(e as Error).message}`));
+      }
+    : undefined;
   const chatFlow = createChatFlow({
     submit: (event) => driver.submit(event),
     farewellPhrases: deps.engineConfig.farewellPhrases,
     newSessionId: deps.newSessionId ?? (() => `desuwa-${randomUUID()}`),
+    deliver,
   });
   driver.onNotice((n) => chatFlow.onNotice(n));
   const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => chatFlow.handle(m) });
