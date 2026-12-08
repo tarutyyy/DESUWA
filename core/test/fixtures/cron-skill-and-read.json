@@ -1,0 +1,42 @@
+{
+  "source": "outbound.jsonl",
+  "platform": "cron",
+  "records": [
+    {
+      "t": 0,
+      "event": "on_session_start"
+    },
+    {
+      "t": 1750,
+      "event": "pre_tool_call",
+      "tool": "skill_view",
+      "call": "call_1"
+    },
+    {
+      "t": 1773,
+      "event": "post_tool_call",
+      "tool": "skill_view",
+      "call": "call_1",
+      "status": "ok"
+    },
+    {
+      "t": 3956,
+      "event": "pre_tool_call",
+      "tool": "read_file",
+      "call": "call_2"
+    },
+    {
+      "t": 3994,
+      "event": "post_tool_call",
+      "tool": "read_file",
+      "call": "call_2",
+      "status": "ok"
+    },
+    {
+      "t": 6012,
+      "event": "on_session_end",
+      "completed": true,
+      "failed": false
+    }
+  ]
+}

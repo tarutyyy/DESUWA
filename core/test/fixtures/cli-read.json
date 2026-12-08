@@ -1,0 +1,29 @@
+{
+  "source": "outbound.jsonl",
+  "platform": "cli",
+  "records": [
+    {
+      "t": 0,
+      "event": "on_session_start"
+    },
+    {
+      "t": 1990,
+      "event": "pre_tool_call",
+      "tool": "read_file",
+      "call": "call_1"
+    },
+    {
+      "t": 2031,
+      "event": "post_tool_call",
+      "tool": "read_file",
+      "call": "call_1",
+      "status": "ok"
+    },
+    {
+      "t": 3300,
+      "event": "on_session_end",
+      "completed": true,
+      "failed": false
+    }
+  ]
+}

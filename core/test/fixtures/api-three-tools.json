@@ -1,0 +1,55 @@
+{
+  "source": "outbound2.jsonl",
+  "platform": "api_server",
+  "records": [
+    {
+      "t": 0,
+      "event": "on_session_start"
+    },
+    {
+      "t": 1831,
+      "event": "pre_tool_call",
+      "tool": "skill_view",
+      "call": "call_1"
+    },
+    {
+      "t": 1856,
+      "event": "post_tool_call",
+      "tool": "skill_view",
+      "call": "call_1",
+      "status": "ok"
+    },
+    {
+      "t": 4153,
+      "event": "pre_tool_call",
+      "tool": "terminal",
+      "call": "call_2"
+    },
+    {
+      "t": 5510,
+      "event": "post_tool_call",
+      "tool": "terminal",
+      "call": "call_2",
+      "status": "ok"
+    },
+    {
+      "t": 7150,
+      "event": "pre_tool_call",
+      "tool": "read_file",
+      "call": "call_3"
+    },
+    {
+      "t": 7168,
+      "event": "post_tool_call",
+      "tool": "read_file",
+      "call": "call_3",
+      "status": "ok"
+    },
+    {
+      "t": 11238,
+      "event": "on_session_end",
+      "completed": true,
+      "failed": false
+    }
+  ]
+}
