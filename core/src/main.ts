@@ -4,6 +4,7 @@ import { config } from "./config.ts";
 import { loadConfig } from "./engine/config.ts";
 import { createEngine } from "./engine/engine.ts";
 import { makeClassifier } from "./engine/kinds.ts";
+import { createDriver } from "./driver.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 
 // 上限を1バイトでも超えたら、そこで読むのをやめる。
@@ -27,15 +28,14 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
 
 const engineConfig = loadConfig(join(import.meta.dirname, "..", "config", "engine.json"));
 const engine = createEngine({ config: engineConfig, rng: Math.random, now: Date.now() });
+const driver = createDriver({ engine, now: Date.now, log: (m) => console.log(m) });
+driver.subscribe((state) => console.log(`state: ${JSON.stringify(state)}`)); // 2-6 で、SSE の配信もここへ足す
+console.log(`state: ${JSON.stringify(driver.current())}`);
 const hook = createHookHandler({
   secret: config.hookSecret,
   tools: makeClassifier(engineConfig.toolKinds),
   log: (m) => console.log(m),
-  // 2-3 の時点では、エンジンに渡して、状態を文字で出すだけ。タイマーと配信は 2-4。
-  onEvent: (event) => {
-    engine.handle(event, Date.now());
-    console.log(`state: ${JSON.stringify(engine.snapshot())}`);
-  },
+  onEvent: (event) => driver.submit(event),
 });
 
 const server = createServer(async (req, res) => {
