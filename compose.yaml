@@ -1,6 +1,6 @@
 # 開発と本番で共通。開発用の上書きは compose.dev.yaml。
 # 秘密(API_SERVER_KEY、HOOK_SECRET)は .env に置く(.env.example を参照)。
-name: ojousama
+name: desuwa
 
 services:
   hermes:
