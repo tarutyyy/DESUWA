@@ -1,5 +1,6 @@
 // コアの組み立て。設定・時計・乱数・タイマーを渡すと、エンジン・駆動役・各入口をつないだサーバーを返す。
 // サーバーはまだ待ち受けていない(listen は呼ぶ側)。試験からも、同じ形で何度でも作れる。
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createDriver } from "./driver.ts";
@@ -23,6 +24,7 @@ export type AppDeps = {
   rng?: () => number;
   timers?: Timers; // 駆動役のタイマー
   log?: (message: string) => void;
+  newSessionId?: () => string; // セッションの名札の作り方(試験で差し替える)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
 
@@ -65,7 +67,9 @@ export function createApp(deps: AppDeps) {
   const chatFlow = createChatFlow({
     submit: (event) => driver.submit(event),
     farewellPhrases: deps.engineConfig.farewellPhrases,
+    newSessionId: deps.newSessionId ?? (() => `desuwa-${randomUUID()}`),
   });
+  driver.onNotice((n) => chatFlow.onNotice(n));
   const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => chatFlow.handle(m) });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
