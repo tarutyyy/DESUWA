@@ -1,17 +1,43 @@
 import { createServer, type IncomingMessage } from "node:http";
+import { join } from "node:path";
 import { config } from "./config.ts";
-import { verifySignature } from "./hook.ts";
+import { loadConfig } from "./engine/config.ts";
+import { createEngine } from "./engine/engine.ts";
+import { makeClassifier } from "./engine/kinds.ts";
+import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 
-function readBody(req: IncomingMessage): Promise<Buffer> {
+// 上限を1バイトでも超えたら、そこで読むのをやめる。
+function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > max) {
+        resolve(Buffer.alloc(max + 1)); // 大きすぎる印(中身は使わない)
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
 
-// 段階0: 受け口の骨だけ。本文は読まずに捨て、出来事の名前だけをログに出す。
+const engineConfig = loadConfig(join(import.meta.dirname, "..", "config", "engine.json"));
+const engine = createEngine({ config: engineConfig, rng: Math.random, now: Date.now() });
+const hook = createHookHandler({
+  secret: config.hookSecret,
+  tools: makeClassifier(engineConfig.toolKinds),
+  log: (m) => console.log(m),
+  // 2-3 の時点では、エンジンに渡して、状態を文字で出すだけ。タイマーと配信は 2-4。
+  onEvent: (event) => {
+    engine.handle(event, Date.now());
+    console.log(`state: ${JSON.stringify(engine.snapshot())}`);
+  },
+});
+
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
@@ -19,13 +45,16 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.method === "POST" && req.url === "/hook") {
-    const body = await readBody(req);
-    if (!verifySignature(config.hookSecret, body, req.headers["x-hermes-signature-256"] as string | undefined)) {
-      res.writeHead(401).end();
-      return;
-    }
-    console.log(`hook: ${req.headers["x-hermes-event"] ?? "?"}`);
-    res.writeHead(204).end();
+    const body = await readBody(req, MAX_BODY_BYTES);
+    const h = req.headers;
+    const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+    const { status } = hook.handle({
+      body,
+      signature: one(h["x-hermes-signature-256"]),
+      eventName: one(h["x-hermes-event"]),
+      deliveryId: one(h["x-hermes-delivery"]),
+    });
+    res.writeHead(status).end();
     return;
   }
   res.writeHead(404).end();
