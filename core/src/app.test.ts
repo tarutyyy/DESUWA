@@ -166,56 +166,126 @@ test("大きすぎる通信には、切断ではなく 413 が返る(/hook・/ev
   }
 });
 
-test("/chat → Hermes: 受け付けた発言ごとに、名札つきで run の開始が1回だけ頼まれる。断った発言では頼まれない", async () => {
-  const sent: { url: string; body: { input: string; session_id: string } }[] = [];
-  const results: string[] = [];
+// ---- /chat → Hermes → /chat/stream(偽の Hermes の通信を使う) ----
+const frame = (o: unknown, id = 0) => `id: ${id}\ndata: ${JSON.stringify(o)}\n\n`;
+const delta = (text: string) => frame({ event: "message.delta", delta: text });
+const completed = (output = "") => frame({ event: "run.completed", output });
+
+// 台本つきの偽の Hermes。発言の中身で、返事の流れを変える。
+function fakeHermes(scriptFor: (input: string, n: number) => string[]) {
+  const starts: { url: string; body: { input: string; session_id: string } }[] = [];
+  const inputs = new Map<string, string>();
+  const fetchFn = (async (url: string, init: RequestInit) => {
+    if (init.method === "POST") {
+      const body = JSON.parse(init.body as string);
+      starts.push({ url, body });
+      const runId = `run_${starts.length}`;
+      inputs.set(runId, body.input);
+      return Response.json({ run_id: runId, status: "started", replayed: false }, { status: 202 });
+    }
+    const runId = url.split("/").at(-2)!;
+    const frames = scriptFor(inputs.get(runId)!, Number(runId.slice(4)));
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({
+      start(c) { for (const f of frames) c.enqueue(enc.encode(f)); c.close(); },
+    }), { status: 200, headers: { "content-type": "text/event-stream" } });
+  }) as unknown as typeof fetch;
+  return { fetchFn, starts };
+}
+
+async function startWithHermes(h: ReturnType<typeof fakeHermes>, over: Partial<Parameters<typeof createApp>[0]> = {}) {
+  const ended: string[] = [];
   let t = 1_000_000;
   const app = createApp({
-    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 10, now: () => t,
-    hermes: {
-      baseUrl: "http://hermes:8642", apiKey: "k",
-      fetch: (async (url: string, init: RequestInit) => {
-        sent.push({ url, body: JSON.parse(init.body as string) });
-        return Response.json({ run_id: `run_${sent.length}`, status: "started", replayed: false }, { status: 202 });
-      }) as unknown as typeof fetch,
-    },
-    onRunStarted: (turn, r) => results.push(`${turn.sessionId}:${r.ok ? r.runId : r.reason}`),
+    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, now: () => t,
+    hermes: { baseUrl: "http://hermes:8642", apiKey: "k", fetch: h.fetchFn, sleep: async () => {} },
+    onReplyEnded: (_t, o) => ended.push(o),
+    ...over,
   });
   await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  t += 2000;
+  return { app, base, ended };
+}
+
+// /chat/stream を読み、n 件の chat イベントが届くまで集める。
+async function readChat(base: string, n: number) {
+  const res = await fetch(`${base}/chat/stream`);
+  const reader = res.body!.getReader();
+  const parser = createSseParser();
+  const decoder = new TextDecoder();
+  const got: unknown[] = [];
+  return {
+    got,
+    async until() {
+      while (got.length < n) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") got.push(JSON.parse(e.data));
+      }
+      await reader.cancel();
+      return got;
+    },
+  };
+}
+
+test("/chat → Hermes → /chat/stream: 発言ごとに run が1回だけ始まり、返事の言葉が画面へ届く。断った発言では始まらない", async () => {
+  const h = fakeHermes(() => [": open\n\n", delta("ごきげんよう"), delta("、お嬢様ですわ"), completed("ごきげんよう、お嬢様ですわ")]);
+  const { app, base, ended } = await startWithHermes(h, { maxChatChars: 10 });
   try {
     assert.equal((await say(base, "ながすぎるはつげんですよ")).status, 413);
     assert.equal((await say(base, "")).status, 400);
-    assert.equal(sent.length, 0);
-    t += 2000;
+    assert.equal(h.starts.length, 0);
+    const reading = readChat(base, 3);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal((await say(base, "こんにちは")).status, 202);
-    assert.equal((await say(base, "つづき")).status, 202);
-    for (let i = 0; results.length < 2 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
-    assert.equal(sent.length, 2);
-    assert.equal(sent[0]!.url, "http://hermes:8642/v1/runs");
-    assert.equal(sent[0]!.body.input, "こんにちは");
-    assert.equal(sent[1]!.body.input, "つづき");
-    assert.equal(sent[0]!.body.session_id, sent[1]!.body.session_id); // 同じ会話は同じ名札
-    assert.match(sent[0]!.body.session_id, /^desuwa-/);
-    assert.deepEqual(results, [`${sent[0]!.body.session_id}:run_1`, `${sent[0]!.body.session_id}:run_2`]);
+    assert.deepEqual(await (await reading).until(), [
+      { type: "speech.delta", text: "ごきげんよう" },
+      { type: "speech.delta", text: "、お嬢様ですわ" },
+      { type: "speech.final" },
+    ]);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.starts[0]!.url, "http://hermes:8642/v1/runs");
+    assert.equal(h.starts[0]!.body.input, "こんにちは");
+    assert.match(h.starts[0]!.body.session_id, /^desuwa-/);
+    for (let i = 0; ended.length < 1 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(ended, ["completed"]);
   } finally {
     await app.stop();
   }
 });
 
-test("/chat → Hermes: Hermes が失敗しても /chat は 202 のまま。失敗は結果として返る", async () => {
-  const results: string[] = [];
-  const app = createApp({
-    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG,
-    hermes: { baseUrl: "http://h", apiKey: "k", sleep: async () => {}, fetch: (async () => Response.json({ error: { code: "bad_key" } }, { status: 401 })) as unknown as typeof fetch },
-    onRunStarted: (_t, r) => results.push(r.ok ? "ok" : r.reason),
-  });
-  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+test("/chat → Hermes: 2つの発言が重なっても、返事は混ざらず順に届く。同じ会話は同じ名札", async () => {
+  const h = fakeHermes((input) =>
+    input === "いち" ? [delta("1-a"), delta("1-b"), completed()] : [delta("2-a"), completed()]);
+  const { app, base, ended } = await startWithHermes(h);
   try {
+    const reading = readChat(base, 5);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await say(base, "いち")).status, 202);
+    assert.equal((await say(base, "に")).status, 202);
+    assert.deepEqual((await (await reading).until()).map((e) => (e as { type: string; text?: string }).text ?? (e as { type: string }).type),
+      ["1-a", "1-b", "speech.final", "2-a", "speech.final"]);
+    assert.equal(h.starts[0]!.body.session_id, h.starts[1]!.body.session_id);
+    assert.deepEqual(h.starts.map((s) => s.body.input), ["いち", "に"]); // 始める順も、送った順
+    for (let i = 0; ended.length < 2 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+  } finally {
+    await app.stop();
+  }
+});
+
+test("/chat → Hermes: run を始められなかった(鍵違い)ときも /chat は 202。画面へ speech.failed が届く", async () => {
+  const { app, base, ended } = await startWithHermes(
+    fakeHermes(() => []),
+    { hermes: { baseUrl: "http://h", apiKey: "k", sleep: async () => {}, fetch: (async () => Response.json({ error: { code: "bad_key" } }, { status: 401 })) as unknown as typeof fetch } },
+  );
+  try {
+    const reading = readChat(base, 1);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal((await say(base, "こんにちは")).status, 202);
-    for (let i = 0; results.length < 1 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(results, ["auth"]);
+    assert.deepEqual(await (await reading).until(), [{ type: "speech.failed" }]);
+    for (let i = 0; ended.length < 1 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(ended, ["not-started"]);
   } finally {
     await app.stop();
   }
