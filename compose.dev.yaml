@@ -13,6 +13,7 @@ services:
     volumes:
       - ./core/src:/app/src
       - ./core/dev:/app/dev
+      - ./core/config:/app/config
     command: ["node", "--watch", "src/main.ts"]
 
   # 試験用の偽のモデル。本物のモデルを使わずに、流れだけを確かめる。

@@ -1,5 +1,6 @@
 // 開発専用の偽のモデル(OpenAI 互換の形)。いつも同じ返事を返す。
 // 「RUNTOOL」を含む入力のときだけ、terminal ツールを1回呼ぶ(作業中の動きの試験用)。
+// 「RUNFAIL」を含む入力のときだけ、存在しないファイルを read_file で読ませる(ツールの失敗の試験用)。
 import { createServer } from "node:http";
 
 const chunk = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`;
@@ -21,6 +22,9 @@ createServer((req, res) => {
     let fin = "stop";
     if (last.role === "tool") {
       msg = { role: "assistant", content: "作業が終わりましたわ。" };
+    } else if (lastUser.includes("RUNFAIL")) {
+      msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: "no-such-dir/no-such-file.txt" }) } }] };
+      fin = "tool_calls";
     } else if (lastUser.includes("RUNTOOL")) {
       msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "terminal", arguments: JSON.stringify({ command: "sleep 3; echo done" }) } }] };
       fin = "tool_calls";

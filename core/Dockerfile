@@ -4,5 +4,6 @@ WORKDIR /app
 COPY package.json ./
 COPY src ./src
 COPY dev ./dev
+COPY config ./config
 USER node
 CMD ["node", "src/main.ts"]
