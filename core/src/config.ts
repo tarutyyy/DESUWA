@@ -10,4 +10,6 @@ export const config = {
   hermesUrl: need("HERMES_URL"),
   hermesApiKey: need("HERMES_API_KEY"),
   hookSecret: need("HOOK_SECRET"),
+  // 1回の発言の長さの上限(字)。省略なら既定値(65,536)。画面へは /chat/limits で配られる。
+  maxChatChars: process.env.CHAT_MAX_CHARS ? Number(process.env.CHAT_MAX_CHARS) : undefined,
 };

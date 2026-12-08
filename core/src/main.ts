@@ -6,6 +6,7 @@ import { loadConfig } from "./engine/config.ts";
 const app = createApp({
   hookSecret: config.hookSecret,
   engineConfig: loadConfig(join(import.meta.dirname, "..", "config", "engine.json")),
+  maxChatChars: config.maxChatChars,
   log: (m) => console.log(m),
 });
 app.driver.subscribe((state) => console.log(`state: ${JSON.stringify(state)}`));

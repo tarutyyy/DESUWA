@@ -1,16 +1,20 @@
 // コアの組み立て。設定・時計・乱数・タイマーを渡すと、エンジン・駆動役・各入口をつないだサーバーを返す。
 // サーバーはまだ待ち受けていない(listen は呼ぶ側)。試験からも、同じ形で何度でも作れる。
 import { createServer } from "node:http";
-import type { Server } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createDriver } from "./driver.ts";
 import type { Timers } from "./driver.ts";
 import type { EngineConfig } from "./engine/config.ts";
 import { createEngine } from "./engine/engine.ts";
 import { makeClassifier } from "./engine/kinds.ts";
+import { createChatHandler, MAX_CHAT_BODY_BYTES } from "./chat-handler.ts";
+import type { ChatMessage } from "./chat-handler.ts";
+import { createChatStream } from "./chat-stream.ts";
 import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
-import { headerOne, readBody } from "./http-util.ts";
-import { createStateStream, MAX_CONNECTIONS } from "./state-stream.ts";
+import { headerOne, readBody, replyStatus } from "./http-util.ts";
+import { MAX_CONNECTIONS } from "./sse-channel.ts";
+import { createStateStream } from "./state-stream.ts";
 
 export type AppDeps = {
   hookSecret: string;
@@ -19,7 +23,31 @@ export type AppDeps = {
   rng?: () => number;
   timers?: Timers; // 駆動役のタイマー
   log?: (message: string) => void;
+  maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
+  onChatMessage?: (message: ChatMessage) => void; // 受け付けた発言の渡し先。3-1 では未接続(省略可)
 };
+
+type Channel = ReturnType<typeof createStateStream>;
+
+// つなぎっぱなしの口(SSE)の共通の応答。GET だけ。上限を超えたら 503。
+function serveSse(req: IncomingMessage, res: ServerResponse, channel: Channel) {
+  if (req.method !== "GET") {
+    res.writeHead(405).end();
+    return;
+  }
+  if (channel.count() >= MAX_CONNECTIONS) {
+    res.writeHead(503, { "retry-after": "5" }).end();
+    return;
+  }
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+    connection: "keep-alive",
+    "x-accel-buffering": "no", // 間の中継に、まとめて溜めさせない
+  });
+  const c = channel.connect(res);
+  if (c.accepted) res.on("close", c.disconnect);
+}
 
 export function createApp(deps: AppDeps) {
   const now = deps.now ?? Date.now;
@@ -33,6 +61,12 @@ export function createApp(deps: AppDeps) {
     tools: makeClassifier(deps.engineConfig.toolKinds),
     log,
     onEvent: (event) => driver.submit(event),
+  });
+  const chatStream = createChatStream({ log });
+  const chat = createChatHandler({
+    maxChars: deps.maxChatChars,
+    log,
+    onMessage: deps.onChatMessage ?? (() => {}),
   });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
@@ -51,31 +85,34 @@ export function createApp(deps: AppDeps) {
         eventName: headerOne(h["x-hermes-event"]),
         deliveryId: headerOne(h["x-hermes-delivery"]),
       });
-      res.writeHead(status).end();
+      replyStatus(req, res, status);
       return;
     }
     if (req.url === "/state/stream") {
+      serveSse(req, res, stream);
+      return;
+    }
+    if (req.url === "/chat/stream") {
+      serveSse(req, res, chatStream);
+      return;
+    }
+    if (req.url === "/chat/limits") {
       if (req.method !== "GET") {
         res.writeHead(405).end();
         return;
       }
-      if (stream.count() >= MAX_CONNECTIONS) {
-        res.writeHead(503, { "retry-after": "5" }).end();
-        return;
-      }
-      res.writeHead(200, {
-        "content-type": "text/event-stream",
-        "cache-control": "no-cache",
-        connection: "keep-alive",
-        "x-accel-buffering": "no", // 間の中継に、まとめて溜めさせない
-      });
-      const c = stream.connect(res);
-      if (c.accepted) res.on("close", c.disconnect);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(chat.limits()));
+      return;
+    }
+    if (req.url === "/chat") {
+      const body = await readBody(req, MAX_CHAT_BODY_BYTES);
+      replyStatus(req, res, chat.handle({ method: req.method, body }).status);
       return;
     }
     if (req.url === "/events") {
       const body = await readBody(req, MAX_EVENTS_BODY_BYTES);
-      res.writeHead(events.handle({ method: req.method, body }).status).end();
+      replyStatus(req, res, events.handle({ method: req.method, body }).status);
       return;
     }
     res.writeHead(404).end();
@@ -85,11 +122,12 @@ export function createApp(deps: AppDeps) {
   function stop(): Promise<void> {
     driver.stop();
     stream.closeAll();
+    chatStream.closeAll();
     return new Promise((resolve) => {
       server.close(() => resolve());
       server.closeAllConnections();
     });
   }
 
-  return { server, driver, stop };
+  return { server, driver, chatStream, stop };
 }

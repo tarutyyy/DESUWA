@@ -69,3 +69,82 @@ test("【場面8】再起動すると待機中から始まる。前の状態も�
     process.chdir(cwd);
   }
 });
+
+const say = (base: string, text: string) =>
+  fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }] }) });
+
+test("/chat: 正しい発言は 202 で受け付け、渡し先に届く。断る場合は発言を渡さない", async () => {
+  const got: string[] = [];
+  const app = createApp({
+    hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 5,
+    onChatMessage: (m) => got.push(m.parts[0].text),
+  });
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    assert.equal((await say(base, "こんにちはー")).status, 413); // 6字
+    assert.equal((await say(base, "  ")).status, 400);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "{" })).status, 400);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "x".repeat(600 * 1024) })).status, 413);
+    assert.equal((await fetch(`${base}/chat`)).status, 405);
+    assert.deepEqual(got, ["こんにちは"]);
+    assert.equal(app.driver.current().mode, "idle"); // 3-1 では、発言はエンジンに届かない
+  } finally {
+    await app.stop();
+  }
+});
+
+test("/chat/limits: 設定した上限を配る(既定は 65,536)。GET だけ", async () => {
+  const a = createApp({ hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, maxChatChars: 1234 });
+  await new Promise<void>((r) => a.server.listen(0, "127.0.0.1", r));
+  const aBase = `http://127.0.0.1:${(a.server.address() as AddressInfo).port}`;
+  const { app, base } = await start();
+  try {
+    const r = await fetch(`${aBase}/chat/limits`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { maxChars: 1234 });
+    assert.deepEqual(await (await fetch(`${base}/chat/limits`)).json(), { maxChars: 65_536 });
+    assert.equal((await fetch(`${base}/chat/limits`, { method: "POST" })).status, 405);
+  } finally {
+    await a.stop();
+    await app.stop();
+  }
+});
+
+test("/chat/stream: SSE でつながり、publish した言葉が届く。GET 以外は 405。止めると切れる", async () => {
+  const { app, base } = await start();
+  try {
+    assert.equal((await fetch(`${base}/chat/stream`, { method: "POST" })).status, 405);
+    const res = await fetch(`${base}/chat/stream`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type")!, /text\/event-stream/);
+    const reader = res.body!.getReader();
+    const parser = createSseParser();
+    const decoder = new TextDecoder();
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    app.chatStream.publish({ type: "speech.delta", text: "ごきげんよう" });
+    let ev;
+    while (!ev) {
+      const { done, value } = await reader.read();
+      assert.ok(!done, "言葉が届く前に切れました");
+      ev = parser.push(decoder.decode(value, { stream: true })).find((e) => e.event === "chat");
+    }
+    assert.deepEqual(JSON.parse(ev.data), { type: "speech.delta", text: "ごきげんよう" });
+    await reader.cancel();
+  } finally {
+    await app.stop();
+  }
+});
+
+test("大きすぎる通信には、切断ではなく 413 が返る(/hook・/events・/chat)", async () => {
+  const { app, base } = await start();
+  try {
+    assert.equal((await fetch(`${base}/hook`, { method: "POST", body: "x".repeat(70 * 1024) })).status, 413);
+    assert.equal((await fetch(`${base}/events`, { method: "POST", body: "x".repeat(2048) })).status, 413);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "x".repeat(600 * 1024) })).status, 413);
+    assert.equal((await fetch(`${base}/health`)).status, 200); // 続けて使える
+  } finally {
+    await app.stop();
+  }
+});
