@@ -1,0 +1,6 @@
+# 開発用の箱(Vite の開発サーバー)。依存は、箱の中の名前付きの置き場(node_modules)に入れる。
+# 手元のフォルダには、node_modules を出さない。置き場が root のものにならないよう、先に node の持ち物にしておく。
+FROM node:24-slim
+RUN mkdir -p /work/gui/node_modules /work/core/src && chown -R node:node /work
+WORKDIR /work/gui
+USER node

@@ -26,9 +26,32 @@ services:
       - ./core/config:/app/config
     command: ["node", "--watch", "src/main.ts"]
 
+  # 画面(React + Vite)の開発サーバー。コードを直すと、ブラウザが自動で更新される。
+  # コアの窓口(/state/stream・/chat など)は、Vite がコアの箱へ中継する。
+  # core/src は、型だけを読むために、読み取り専用で見せる(型の共有。実行時の部品は共有しない)。
+  gui:
+    build:
+      context: ./gui
+      dockerfile: Dockerfile.dev
+    command: ["sh", "-c", "npm install --no-audit --no-fund && exec npx vite"]
+    environment:
+      CORE_URL: http://core:8080
+    volumes:
+      - ./gui:/work/gui
+      - gui-node-modules:/work/gui/node_modules
+      - ./core/src:/work/core/src:ro
+    ports:
+      - "127.0.0.1:${GUI_HOST_PORT:-5173}:5173"
+    depends_on:
+      core:
+        condition: service_healthy
+
   # 試験用の偽のモデル。本物のモデルを使わずに、流れだけを確かめる。
   fake-llm:
     build: ./core
     volumes:
       - ./core/dev:/app/dev
     command: ["node", "dev/fake-llm.ts"]
+
+volumes:
+  gui-node-modules:

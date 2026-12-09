@@ -227,6 +227,13 @@
 | 4-8 | 試験: 入力中の送信の間隔(時計を差し替える)、返事の逐次表示の組み立て、静的配信(不正な指定の拒否) | 自動で通る |
 | 4-9 | 受け入れの場面 1〜4、6〜8 を、ブラウザで通す(偽のモデルを使う) | すべて通る |
 
+### 4-1 の結果(2026-12-09)
+- `gui/`(React 19 + TypeScript + Vite 7。版は `package-lock.json` で固定)。いまの画面は、コアの `/health` を3秒おきに確かめて、つながっているかを出すだけ。
+- **npm は手元に入れず、Docker の中だけで使う**(決定)。開発の `gui` の箱(`gui/Dockerfile.dev`、`compose.dev.yaml`)が、起動のたびに `npm install` してから Vite を動かす。`node_modules` は箱の中の名前付きの置き場(`gui-node-modules`)で、手元には出ない(手元に出る空の `gui/node_modules` は、Docker が作る入口で、管理しない)。新しい依存を足す、または lock を作り直すときは、`docker compose -f compose.yaml -f compose.dev.yaml run --rm gui npm install <名前>` のようにする。
+- 画面は `http://127.0.0.1:5173`(`GUI_HOST_PORT` で変更可)。Vite が `/health`・`/state/stream`・`/chat`・`/chat/stream`・`/chat/limits`・`/events` をコアへ中継する(SSE も通ることを確認)。
+- 型の共有は `gui/src/types.ts` が、コアの型を `export type` で再公開する形(実行時の部品は共有しない)。コアのソースは、箱へ読み取り専用で見せる。型の検査は `npm run typecheck`(箱の中)。
+- 確認: ブラウザに表示、コードを直すと自動で更新、コアを止めると「つながっていません」に変わり、戻すと戻る。コアの試験 281 件は変わらず通る。
+
 ### 決定したこと(2026-12-09)
 - **GUI は React + TypeScript + Vite。** 当初は「枠組みなし(TypeScript + esbuild)」を案にしていたが、普段 React を使っていて、今後大きくしていく予定なので変更した。
 
