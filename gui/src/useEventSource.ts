@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { retryWait } from "./retry.ts";
 
 export type LinkStatus = "connecting" | "open" | "closed"; // 接続中 / つながっている / 切断中(つなぎ直している)
-
-// 切れたあと、つなぎ直すまでの待ち(ミリ秒)。つながらない間は、だんだん長く、最大10秒おき。
-export const RETRY_WAITS_MS = [1000, 2000, 4000, 8000, 10000];
-export const retryWait = (failures: number) => RETRY_WAITS_MS[Math.min(Math.max(failures, 1), RETRY_WAITS_MS.length) - 1]!;
 
 // つなぎっぱなしの口(SSE)を読む。
 // ブラウザの EventSource は、ネットワークが切れたときは自分でつなぎ直すが、相手が「200 以外」で答えたとき

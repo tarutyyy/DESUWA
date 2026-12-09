@@ -9,7 +9,8 @@ RUN npm ci --no-audit --no-fund
 COPY gui/ ./
 # 型の検査(tsc)が、コアの型を読むので、コアのソースも置く
 COPY core/src /work/core/src
-RUN npm run build
+# 試験が落ちる画面は、本番の箱にしない(試験は node --test だけで動く。依存は増えない)
+RUN npm test && npm run build
 
 # --- コアだけ。Node 24 は TypeScript を直接実行できる(変換の道具は要らない) ---
 FROM node:24-slim AS core-only
