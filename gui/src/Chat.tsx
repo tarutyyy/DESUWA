@@ -90,6 +90,7 @@ export function Chat() {
           <div key={b.id} className="bubble" data-from={b.from} data-status={b.status}>
             {b.text}
             {b.status === "failed" && <small className="failed">{b.text === "" ? "" : " "}(返事が届きませんでした)</small>}
+            {b.status === "interrupted" && <small className="failed"> (つながりが切れている間に終わりました。続きが欠けているかもしれません)</small>}
           </div>
         ))}
       </div>

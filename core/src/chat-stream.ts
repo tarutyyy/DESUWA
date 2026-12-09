@@ -7,6 +7,7 @@ import { createSseChannel } from "./sse-channel.ts";
 
 export type ChatEvent =
   | { type: "speech.snapshot"; text: string } // 途中でつながった画面だけに届く「ここまでの全文」。画面は、表示中の返事をこれで丸ごと置き換える
+  | { type: "speech.idle" } // つながった直後で、いま話している返事が無いときだけ届く。切れている間に終わった返事を、画面が閉じるための知らせ
   | { type: "speech.delta"; text: string } // 言葉の続き(少しずつ)
   | { type: "speech.final" } // 返事が最後まで届いた
   | { type: "speech.failed" }; // 返事が失敗した
@@ -33,8 +34,9 @@ export function createChatStream(deps: {
   const channel = createSseChannel<ChatEvent>({
     name: "chat-stream",
     eventName: "chat",
-    // 接続の登録と同じ瞬間に決まる(間に言葉は挟まらない)。言葉が無い・上限超えなら、送らない。
-    initial: () => (length > 0 && !overflowed ? { type: "speech.snapshot", text: pieces.join("") } : undefined),
+    // 接続の登録と同じ瞬間に決まる(間に言葉は挟まらない)。話している返事があれば、ここまでの全文(snapshot)。
+    // 無ければ、「いまは無い」(idle)。上限超えで持っていない返事は、どちらとも言えないので、何も送らない。
+    initial: () => (overflowed ? undefined : length > 0 ? { type: "speech.snapshot", text: pieces.join("") } : { type: "speech.idle" }),
     subscribe: (l) => {
       listeners.add(l);
       return () => listeners.delete(l);

@@ -11,14 +11,17 @@ function fakeSink() {
   return { sink, chunks };
 }
 
-test("接続直後は何も届かない。生きている印だけが15秒ごとに届く", () => {
+// 話している返事が無いときにつながると、最初に届く(切れている間に終わった返事を、画面が閉じるため)
+const IDLE = 'event: chat\ndata: {"type":"speech.idle"}\n\n';
+
+test("接続直後は「いまは話していない(idle)」だけが届く。そのあと、生きている印が15秒ごとに届く", () => {
   const clock = fakeClock();
   const s = createChatStream({ timers: clock.repeat });
   const a = fakeSink();
   assert.equal(s.connect(a.sink).accepted, true);
-  assert.deepEqual(a.chunks, []);
+  assert.deepEqual(a.chunks, [IDLE]);
   clock.advance(KEEPALIVE_MS * 2 + 1);
-  assert.deepEqual(a.chunks, [": keepalive\n\n", ": keepalive\n\n"]);
+  assert.deepEqual(a.chunks, [IDLE, ": keepalive\n\n", ": keepalive\n\n"]);
 });
 
 test("publish すると、つながっている全部の画面へ、同じ形で届く", () => {
@@ -26,6 +29,7 @@ test("publish すると、つながっている全部の画面へ、同じ形で
   const s = createChatStream({ timers: clock.repeat });
   const a = fakeSink(), b = fakeSink();
   s.connect(a.sink); s.connect(b.sink);
+  a.chunks.length = 0; b.chunks.length = 0; // つながった直後の idle は、別の試験で確かめる
   s.publish({ type: "speech.delta", text: "ごきげんよう" });
   s.publish({ type: "speech.final" });
   s.publish({ type: "speech.failed" });
@@ -88,22 +92,22 @@ test("すでにつながっている画面には、スナップショットは�
   s.publish({ type: "speech.delta", text: "い" });
   const third = fakeSink();
   s.connect(third.sink);
-  assert.deepEqual(lines(first.chunks), [{ type: "speech.delta", text: "あ" }, { type: "speech.delta", text: "い" }]);
+  assert.deepEqual(lines(first.chunks), [{ type: "speech.idle" }, { type: "speech.delta", text: "あ" }, { type: "speech.delta", text: "い" }]);
   assert.deepEqual(lines(second.chunks), [{ type: "speech.snapshot", text: "あ" }, { type: "speech.delta", text: "い" }]);
   assert.deepEqual(lines(third.chunks), [{ type: "speech.snapshot", text: "あい" }]);
 });
 
-test("言葉がまだ無いとき、返事が終わったあと(成功・失敗とも)は、何も送り直さない", () => {
+test("言葉がまだ無いとき、返事が終わったあと(成功・失敗とも)は、言葉は送り直さず、idle だけが届く", () => {
   const s = createChatStream({ timers: fakeClock().repeat });
   const none = fakeSink();
   s.connect(none.sink);
-  assert.deepEqual(none.chunks, []);
+  assert.deepEqual(none.chunks, [IDLE]);
   for (const end of ["speech.final", "speech.failed"] as const) {
     s.publish({ type: "speech.delta", text: "途中" });
     s.publish({ type: end });
     const after = fakeSink();
     s.connect(after.sink);
-    assert.deepEqual(after.chunks, [], end);
+    assert.deepEqual(after.chunks, [IDLE], end);
   }
 });
 
@@ -140,5 +144,5 @@ test("止めると、持っていた言葉も捨てる", () => {
   s.closeAll();
   const a = fakeSink();
   s.connect(a.sink);
-  assert.deepEqual(a.chunks, []);
+  assert.deepEqual(a.chunks, [IDLE]); // 捨てたので、話している返事は無い
 });

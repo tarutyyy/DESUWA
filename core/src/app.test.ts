@@ -146,7 +146,7 @@ test("/chat/stream: SSE でつながり、publish した言葉が届く。GET �
     while (!ev) {
       const { done, value } = await reader.read();
       assert.ok(!done, "言葉が届く前に切れました");
-      ev = parser.push(decoder.decode(value, { stream: true })).find((e) => e.event === "chat");
+      ev = parser.push(decoder.decode(value, { stream: true })).find((e) => e.event === "chat" && !e.data.includes("speech.idle"));
     }
     assert.deepEqual(JSON.parse(ev.data), { type: "speech.delta", text: "ごきげんよう" });
     await reader.cancel();
@@ -222,7 +222,7 @@ async function readChat(base: string, n: number) {
       while (got.length < n) {
         const { done, value } = await reader.read();
         if (done) break;
-        for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") got.push(JSON.parse(e.data));
+        for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") { const v = JSON.parse(e.data) as { type: string }; if (v.type !== "speech.idle") got.push(v); } // 接続直後の idle は、別の試験で確かめる
       }
       await reader.cancel();
       return got;
@@ -489,14 +489,20 @@ test("返事の途中で /chat/stream につなぎ直すと、最初に「ここ
     ]);
     await until(() => ended.length === 1);
     clock.advance(2000);
-    // 返事が終わったあとにつないだ画面には、何も送り直さない
-    // (つながった直後に、ヘッダーだけは届く。本文が100ms 来なければ、何も送り直されていない)
+    // 返事が終わったあとにつないだ画面には、言葉は送り直さず、「いまは話していない(idle)」だけが届く
     const stop = new AbortController();
     const res = await fetch(`${base}/chat/stream`, { signal: stop.signal });
     const reader = res.body!.getReader();
-    const got = await Promise.race([reader.read().then(() => "届いた", () => "届かない"), new Promise((r) => setTimeout(() => r("届かない"), 100))]);
+    const parser = createSseParser();
+    const decoder = new TextDecoder();
+    const first: unknown[] = [];
+    while (first.length === 0) {
+      const { done, value } = await reader.read();
+      assert.ok(!done);
+      for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") first.push(JSON.parse(e.data));
+    }
     stop.abort();
-    assert.equal(got, "届かない");
+    assert.deepEqual(first, [{ type: "speech.idle" }]);
   } finally { await app.stop(); }
 });
 

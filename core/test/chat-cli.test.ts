@@ -56,6 +56,15 @@ test("返事の表示: 何も出していないところへのスナップショ
   assert.match(b.text(), /書き直します\)\n> かきく\n$/);
 });
 
+test("返事の表示: つながった直後の idle は、何も出さず、返事の終わりとも見なさない", () => {
+  const a = viewWith("> ");
+  assert.equal(a.view.onEvent({ type: "speech.idle" }), null);
+  a.view.onEvent({ type: "speech.delta", text: "あ" });
+  assert.equal(a.view.onEvent({ type: "speech.idle" }), null);
+  a.view.onEvent({ type: "speech.final" });
+  assert.equal(a.text(), "> あ\n");
+});
+
 test("発言の送信結果と、送る前の確認の説明", () => {
   assert.equal(describeSend(202, 10), null);
   assert.match(describeSend(413, 65536)!, /65,536 字/);

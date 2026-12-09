@@ -6,7 +6,7 @@ export type Bubble = {
   id: string;
   from: "me" | "ojo";
   text: string;
-  status: "streaming" | "done" | "failed"; // me は、常に done
+  status: "streaming" | "done" | "failed" | "interrupted"; // me は、常に done。interrupted = つながりが切れている間に終わった(続きが欠けているかもしれない)
 };
 export type ChatState = { bubbles: Bubble[]; nextId: number };
 export type ChatAction =
@@ -45,9 +45,17 @@ export function chatReducer(s: ChatState, a: ChatAction): ChatState {
       return i === -1 ? begin(s, a.text, "streaming") : patch(s, i, { text: s.bubbles[i]!.text + a.text });
     }
     case "speech.snapshot": {
-      // つなぎ直したときの「ここまでの全文」。表示中の返事を、丸ごと置き換える(二重にならない)
+      // つなぎ直したときの「ここまでの全文」。表示中の返事の文字で始まっていれば、同じ返事の続きなので、丸ごと置き換える(二重にならない)。
+      // そうでなければ、切れている間に前の返事が終わって、次の返事が始まっていたので、古い方は閉じて、新しい吹き出しを作る。
       const i = streamingIndex(s.bubbles);
-      return i === -1 ? begin(s, a.text, "streaming") : patch(s, i, { text: a.text });
+      if (i === -1) return begin(s, a.text, "streaming");
+      if (a.text.startsWith(s.bubbles[i]!.text)) return patch(s, i, { text: a.text });
+      return begin(patch(s, i, { status: "interrupted" }), a.text, "streaming");
+    }
+    case "speech.idle": {
+      // つながった直後の「いまは話していない」。まだ終わっていない返事があれば、切れている間に終わったので、閉じる。
+      const i = streamingIndex(s.bubbles);
+      return i === -1 ? s : patch(s, i, { status: "interrupted" });
     }
     case "speech.final": {
       const i = streamingIndex(s.bubbles);
@@ -67,6 +75,6 @@ export function parseChatEvent(data: string): ChatEvent | null {
   if (typeof v !== "object" || v === null) return null;
   const { type, text } = v as Record<string, unknown>;
   if ((type === "speech.delta" || type === "speech.snapshot") && typeof text === "string") return { type, text };
-  if (type === "speech.final" || type === "speech.failed") return { type };
+  if (type === "speech.final" || type === "speech.failed" || type === "speech.idle") return { type };
   return null;
 }

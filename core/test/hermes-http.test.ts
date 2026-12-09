@@ -232,7 +232,7 @@ async function listen(app: { chatStream: { count: () => number } }, base: string
       while (got.length < n) {
         const { done, value } = await reader.read();
         if (done) break;
-        for (const e of parser.push(dec.decode(value, { stream: true }))) if (e.event === "chat") got.push(JSON.parse(e.data));
+        for (const e of parser.push(dec.decode(value, { stream: true }))) if (e.event === "chat") { const v = JSON.parse(e.data) as { type: string }; if (v.type !== "speech.idle") got.push(v); } // 接続直後の idle は、別の試験で確かめる
       }
       await reader.cancel();
       return got;
