@@ -22,7 +22,8 @@ main {
 h1 { font-size: 1.125rem; margin: 0; }
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .link { color: var(--muted); font-size: 0.8125rem; margin: 0; }
-.link[data-status="closed"] { color: #c0392b; font-weight: bold; }
+.link[data-status="closed"] { color: var(--muted); font-weight: bold; } /* 居眠り: 赤い警告ではなく、静かに */
+section[data-dozing="true"] .chips { opacity: 0.4; filter: grayscale(1); } /* 切れている間の状態は古いので、薄くする */
 .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } /* 3つを横に等分して、1行に収める */
 .chip { display: flex; flex-direction: column; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
 .chip[data-tone="blue"] { background: var(--blue); }
