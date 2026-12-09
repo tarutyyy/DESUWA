@@ -211,3 +211,24 @@ test("Hermes が取りこぼしを知らせてきたら、欠けた返事は流�
   assert.deepEqual(ended, ["lost"]);
   assert.equal(aborted, true);
 });
+
+test("止めると、読みかけの返事の流れが閉じ、順番待ちの返事は読まれず、画面にもエンジンにも何も伝わらない", async () => {
+  const out: ChatEvent[] = [];
+  const ended: ReplyOutcome[] = [];
+  const followed: string[] = [];
+  const relay = createReplyRelay({
+    follow: (id, _onEvent, signal) => {
+      followed.push(id);
+      return new Promise((resolve) => signal?.addEventListener("abort", () => resolve({ ok: false, reason: "aborted" })));
+    },
+    publish: (e) => out.push(e), onReplyEnded: (_t, o) => ended.push(o),
+  });
+  const first = relay.enqueue(turn(), started("r1"));
+  const second = relay.enqueue(turn(), started("r2"));
+  await new Promise((r) => setTimeout(r, 5));
+  relay.stop();
+  await Promise.all([first, second]);
+  assert.deepEqual(followed, ["r1"]); // 2つ目は読まれない
+  assert.deepEqual(out, []);
+  assert.deepEqual(ended, []);
+});

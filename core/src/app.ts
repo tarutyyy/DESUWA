@@ -175,6 +175,7 @@ export function createApp(deps: AppDeps) {
 
   // 止める: タイマーを消し、つなぎっぱなしの接続を先に閉じる(閉じないと、止まるのが遅れる)。
   function stop(): Promise<void> {
+    relay?.stop(); // 先に、読みかけの返事の流れを閉じる(駆動役を止めたあとに、状態を動かさないため)
     driver.stop();
     stream.closeAll();
     chatStream.closeAll();

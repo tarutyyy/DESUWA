@@ -34,9 +34,12 @@ export function createReplyRelay(deps: {
   const log = deps.log ?? (() => {});
   const timeoutMs = deps.timeoutMs ?? REPLY_TIMEOUT_MS;
   const timers = deps.timers ?? REAL_ONCE;
+  let stopped = false;
+  const lifecycle = new AbortController(); // コアを止めるとき、読みかけの返事の流れも止める
   let chain: Promise<void> = Promise.resolve(); // 返事は1つずつ順に中継する(2つの返事の言葉を混ぜないため)
 
   async function relayOne(turn: ChatTurn, start: StartRunResult): Promise<ReplyOutcome> {
+    if (stopped) return "lost";
     if (!start.ok) {
       deps.publish({ type: "speech.failed" });
       return "not-started";
@@ -44,6 +47,8 @@ export function createReplyRelay(deps: {
     let sawDelta = false;
     let outcome: ReplyOutcome | null = null;
     const abort = new AbortController();
+    const stopFollowing = () => abort.abort();
+    lifecycle.signal.addEventListener("abort", stopFollowing, { once: true });
     const timer = timers.set(() => {
       if (outcome !== null) return;
       outcome = "timeout";
@@ -83,8 +88,10 @@ export function createReplyRelay(deps: {
       }, abort.signal);
     } finally {
       timers.clear(timer);
+      lifecycle.signal.removeEventListener("abort", stopFollowing);
     }
     if (outcome === null) {
+      if (stopped) return "lost"; // 止められた。画面にも、エンジンにも、何も伝えない
       deps.publish({ type: "speech.failed" }); 
       return "lost";
     }
@@ -92,6 +99,11 @@ export function createReplyRelay(deps: {
   }
 
   return {
+    // 止める。読みかけの返事の流れを閉じ、順番待ちの返事は読まず、以後は何も伝えない。
+    stop() {
+      stopped = true;
+      lifecycle.abort();
+    },
     // 順番待ちに入れる。返事の中継が終わると解決する。この関数は投げない。
     enqueue(turn: ChatTurn, start: StartRunResult): Promise<void> {
       const job = chain.then(async () => {
@@ -103,6 +115,7 @@ export function createReplyRelay(deps: {
           deps.publish({ type: "speech.failed" });
           outcome = "lost";
         }
+        if (stopped) return; // 止まったあとは、何も伝えない(止めた駆動役を動かし直さないため)
         try { deps.onReplyEnded?.(turn, outcome); } catch (e) { log(`reply-relay: 終わりの受け渡しで失敗: ${(e as Error).message}`); }
       });
       chain = job;
