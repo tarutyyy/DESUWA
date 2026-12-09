@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 const gzipAsync = promisify(gzip);
 // 圧縮して配る種類(文字のもの)。画像・フォント・.riv などは、すでに詰まっているので、そのまま配る。
-const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".map", ".txt", ".svg", ".wasm"]);
+const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".webmanifest", ".map", ".txt", ".svg", ".wasm"]);
 const MIN_COMPRESS = 1024; // これより小さいものは、圧縮しても得が少ない
 // HTTP(暗号化なし)のブラウザは br を使わないので、gzip だけ対応する。
 
@@ -20,6 +20,7 @@ const MIME: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".map": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
