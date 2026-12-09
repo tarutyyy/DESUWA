@@ -19,7 +19,7 @@ export type CharacterValues = {
 // x, y は、舞台の幅・高さに対する割合(0〜1、キャラクターの足もとの中心)。scale は、基準の大きさに対する倍率。
 export type Placement = { x: number; y: number; scale: number };
 export const DEFAULT_PLACEMENT: Placement = { x: 0.5, y: 0.66, scale: 1 };
-export const HOME_PLACEMENT: Placement = { x: 0.5, y: 0.77, scale: 1 }; // ホーム画面(画面いっぱいの舞台に、大きく)
+export const HOME_PLACEMENT: Placement = { x: 0.5, y: 0.82, scale: 1 }; // ホーム画面(画面いっぱいの舞台に、大きく)
 export const MINI_PLACEMENT: Placement = { x: 0.5, y: 1, scale: 1 }; // チャット画面の、上の端の小さなキャラクター(足もとを下の端に)
 
 type Look = { lookX: number; lookY: number; bodyMotion: BodyMotion };
