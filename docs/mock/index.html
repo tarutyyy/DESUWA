@@ -1,0 +1,584 @@
+<title>OJOUSAMA 画面モック</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+<style>
+/* Layout concept: iPhone 16 (393x852) frame on the left, a control panel on the right. Stacks on narrow screens. */
+:root {
+  --bg: #f1f2f6; --panel: #ffffff; --fg: #1d2030; --muted: #596077; --line: #d8dbe6;
+  --accent: #8a3a50; --accent-fg: #ffffff; --chip: #eceef5; --warn: #8a5a00; --warn-bg: #fff3d6;
+  --font-ui: "Noto Sans JP", system-ui, sans-serif;
+  --font-char: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14151c; --panel: #1d1f29; --fg: #e8e9ef; --muted: #9ea3b8; --line: #2e3140;
+    --accent: #e08aa0; --accent-fg: #1a0f13; --chip: #272a38; --warn: #f0c870; --warn-bg: #2f2814; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14151c; --panel: #1d1f29; --fg: #e8e9ef; --muted: #9ea3b8; --line: #2e3140;
+  --accent: #e08aa0; --accent-fg: #1a0f13; --chip: #272a38; --warn: #f0c870; --warn-bg: #2f2814; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; }
+*, *::before, *::after { box-sizing: border-box; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 15px; margin: 0 0 10px; font-weight: 700; }
+p { margin: 0 0 8px; }
+.lead { color: var(--muted); font-size: 13px; max-width: 62ch; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+.grid { display: grid; grid-template-columns: minmax(0, 393px) minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col-phone { min-width: 0; }
+.phoneWrap { width: calc(393px * var(--s, 1)); height: calc(852px * var(--s, 1)); margin: 0 auto; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.grp { font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+.grp:first-of-type { margin-top: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { background: var(--chip); border: 1px solid transparent; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-fg); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
+.tbtn { font: inherit; font-size: 13px; background: var(--chip); color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.note { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; }
+ol.look, ul.ask { margin: 0; padding-left: 1.3em; }
+ol.look li, ul.ask li { margin-bottom: 6px; }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--muted); margin-left: 4px; }
+
+/* ---------- phone ---------- */
+.phone { position: relative; width: 393px; height: 852px; transform: scale(var(--s, 1)); transform-origin: 0 0; border-radius: 48px; overflow: hidden;
+  background: #1b1d29; box-shadow: 0 0 0 8px #0d0e14, 0 18px 40px rgba(0, 0, 0, .28); font-family: var(--font-char); color: #fff; user-select: none; -webkit-user-select: none; }
+.screen { position: absolute; inset: 0; transition: transform .28s ease, opacity .28s ease; }
+.screen[data-off="true"] { opacity: 0; pointer-events: none; }
+#home[data-off="true"] { transform: scale(1.04); }
+#chat[data-off="true"] { transform: translateY(24px); }
+.room { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chip { position: absolute; top: 66px; left: 16px; background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border-radius: 999px; padding: 5px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: #7fd49a; display: inline-block; }
+.chip.off i { background: #e0a060; }
+.topbtn { position: absolute; top: 62px; right: 16px; background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border: 0; color: #fff; font: inherit; font-size: 13px; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.topbtn:focus-visible, .qr:focus-visible, .send:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.charbox { position: absolute; left: 56px; top: 380px; width: 280px; height: 280px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.charbox svg, .mini svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.actlabel { position: absolute; left: 0; right: 0; top: 672px; text-align: center; font-size: 13px; color: rgba(255, 255, 255, .8); transition: opacity .2s; }
+.bubble { position: absolute; left: 28px; right: 28px; top: 232px; background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 14px 18px; font-size: 15px; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); transition: opacity .2s, transform .2s; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
+.bt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bubble[hidden] { display: block !important; opacity: 0; transform: translateY(6px); pointer-events: none; }
+.prop { position: absolute; left: 292px; width: 88px; height: 88px; transition: opacity .25s, top .3s; pointer-events: none; }
+.prop svg { width: 100%; height: 100%; overflow: visible; }
+.prop[data-style="float"] { top: 468px; animation: bob 3.2s ease-in-out infinite; }
+.prop[data-style="table"] { top: 497px; }
+.prop[data-none="true"] { opacity: 0; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+.table { position: absolute; left: 282px; top: 584px; width: 100px; height: 62px; transition: opacity .25s; pointer-events: none; }
+.table b { position: absolute; left: 0; top: 0; width: 100px; height: 10px; border-radius: 5px; background: #6a4a3a; }
+.table u { position: absolute; left: 46px; top: 10px; width: 8px; height: 52px; background: #54382c; }
+.table[hidden] { display: block !important; opacity: 0; }
+.zzz { position: absolute; left: 240px; top: 410px; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, .85); animation: zzz 2.4s ease-in-out infinite; }
+.zzz[hidden] { display: none; }
+@keyframes zzz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -22px); opacity: 0; } }
+.steam path { stroke: rgba(255, 255, 255, .7); fill: none; stroke-width: 2.5; stroke-linecap: round; animation: steam 2.4s ease-in-out infinite; }
+.steam path:nth-child(2) { animation-delay: .8s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+.pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
+@keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.mag { animation: mag 1.8s ease-in-out infinite; transform-origin: 40px 40px; }
+@keyframes mag { 50% { transform: translateX(14px); } }
+
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 34px; display: flex; flex-direction: column; gap: 8px; }
+.dockrow { display: flex; gap: 8px; align-items: center; }
+.swbtn { flex: none; background: rgba(18, 18, 28, .72); backdrop-filter: blur(6px); color: #fff; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.swbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.qrs { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.qr { background: rgba(18, 18, 28, .6); backdrop-filter: blur(6px); color: #fff; border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; cursor: pointer; }
+.inputbar { display: flex; gap: 8px; }
+.inputbar input { flex: 1; min-width: 0; background: rgba(18, 18, 28, .65); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; color: #fff; font: inherit; font-size: 15px; padding: 10px 16px; }
+.inputbar input::placeholder { color: rgba(255, 255, 255, .55); }
+.send { border: 0; background: #c96a85; color: #fff; font: inherit; font-size: 14px; border-radius: 999px; padding: 0 18px; cursor: pointer; }
+
+/* chat screen */
+.chatbg { position: absolute; inset: 0; background: #1f1e29; }
+.chead { position: absolute; top: 59px; left: 0; right: 0; height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); background: #26242f; }
+.mini { width: 56px; height: 56px; flex: none; background: radial-gradient(circle at 50% 40%, #4a5568, #2f3544); border-radius: 18px; overflow: hidden; padding: 2px; }
+.cname { flex: 1; min-width: 0; }
+.cname b { display: block; font-size: 16px; }
+.cname span { font-size: 12.5px; color: rgba(255, 255, 255, .7); }
+.cmsgs { position: absolute; top: 135px; left: 0; right: 0; bottom: 96px; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.m { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.6; }
+.m.her { background: #34323f; align-self: flex-start; border-bottom-left-radius: 6px; }
+.m.me { background: #8a3a50; align-self: flex-end; border-bottom-right-radius: 6px; }
+.work { align-self: flex-start; display: flex; gap: 10px; align-items: center; background: #2b2a36; border: 1px dashed rgba(255, 255, 255, .25); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; color: rgba(255, 255, 255, .85); }
+.dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e08aa0; margin-right: 3px; animation: dot 1.2s infinite; }
+.dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.cin { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 34px; background: #26242f; border-top: 1px solid rgba(255, 255, 255, .08); }
+.cin .inputbar input { background: #1a1922; backdrop-filter: none; }
+
+.inset { position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(255, 70, 90, .28) 0 6px, rgba(255, 70, 90, .12) 6px 12px); display: none; z-index: 20; font-size: 11px; padding: 4px 14px; color: #fff; }
+.inset.top { top: 0; height: 59px; }
+.inset.bot { bottom: 0; height: 34px; }
+.show-insets .inset { display: block; }
+@media (prefers-reduced-motion: reduce) { .screen, .bubble { transition: none; } .prop[data-style="float"], .steam path, .mag, .zzz, .dots span, .pend { animation: none; } }
+</style>
+
+<div class="wrap">
+  <h1>OJOUSAMA 画面モック</h1>
+  <p class="lead">実装の前に、見た目と動きの方向を二人で確かめるためのモックです。色と形は仮で、決める材料として動かしてみるためのものです。右のパネルで状態を変えられます(スマートフォンでは、画面の下に出ます)。</p>
+
+  <div class="grid">
+    <div class="col-phone" id="colPhone">
+      <div class="phoneWrap" id="phoneWrap">
+        <div class="phone" id="phone">
+
+          <!-- ホーム画面 -->
+          <section class="screen" id="home" aria-label="ホーム画面">
+            <svg class="room" viewBox="0 0 393 852" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f86b8"/><stop offset=".7" stop-color="#f0b684"/><stop offset="1" stop-color="#f6d3a0"/></linearGradient>
+                <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2c2c"/><stop offset="1" stop-color="#241b1b"/></linearGradient>
+                <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe7b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7b0" stop-opacity="0"/></radialGradient>
+              </defs>
+              <rect width="393" height="852" fill="#4a5568"/>
+              <g stroke="#434c5f" stroke-width="2"><path d="M60 0V560M120 0V560M180 0V560M240 0V560M300 0V560M360 0V560" opacity=".5"/></g>
+              <rect y="0" width="393" height="22" fill="#3b4354"/>
+              <rect y="22" width="393" height="6" fill="#b99a5b" opacity=".7"/>
+              <rect y="540" width="393" height="130" fill="#3a2f2f"/>
+              <rect y="536" width="393" height="8" fill="#b99a5b" opacity=".7"/>
+              <g stroke="#2f2626" stroke-width="2" fill="none"><rect x="14" y="560" width="110" height="90" rx="4"/><rect x="142" y="560" width="110" height="90" rx="4"/><rect x="270" y="560" width="110" height="90" rx="4"/></g>
+              <rect y="660" width="393" height="192" fill="url(#floor)"/>
+              <ellipse cx="196" cy="690" rx="190" ry="28" fill="#7b3f4a"/><ellipse cx="196" cy="690" rx="160" ry="20" fill="none" stroke="#b99a5b" stroke-width="2" opacity=".6"/>
+              <!-- grandfather clock -->
+              <g>
+                <rect x="16" y="392" width="68" height="262" rx="6" fill="#4b3326"/>
+                <path d="M12 396Q50 370 88 396V408H12Z" fill="#5a3d2d"/>
+                <circle cx="50" cy="440" r="25" fill="#f1e9d4" stroke="#b99a5b" stroke-width="4"/>
+                <g stroke="#3b2a22" stroke-width="2" stroke-linecap="round"><path d="M50 418v5M50 457v5M28 440h5M67 440h5"/></g>
+                <line id="hHand" x1="50" y1="440" x2="50" y2="426" stroke="#2a1f1b" stroke-width="4" stroke-linecap="round"/>
+                <line id="mHand" x1="50" y1="440" x2="50" y2="420" stroke="#2a1f1b" stroke-width="2.5" stroke-linecap="round"/>
+                <rect x="30" y="484" width="40" height="96" rx="4" fill="#2a1f1b"/>
+                <g class="pend"><line x1="50" y1="488" x2="50" y2="560" stroke="#b99a5b" stroke-width="2"/><circle cx="50" cy="560" r="8" fill="#b99a5b"/></g>
+                <rect x="14" y="640" width="72" height="14" rx="3" fill="#3b2a22"/>
+              </g>
+              <!-- window -->
+              <rect x="26" y="146" width="128" height="190" rx="8" fill="#b99a5b"/>
+              <rect x="34" y="154" width="112" height="174" rx="4" fill="url(#sky)"/>
+              <path d="M90 154V328M34 240H146" stroke="#b99a5b" stroke-width="4"/>
+              <path d="M10 138C30 150 30 270 18 346H46C46 270 40 160 40 138Z" fill="#7b3f4a"/>
+              <path d="M170 138C150 150 150 270 162 346H134C134 270 140 160 140 138Z" fill="#7b3f4a"/>
+              <rect x="6" y="130" width="168" height="8" rx="4" fill="#b99a5b"/>
+              <!-- painting -->
+              <rect x="248" y="150" width="112" height="140" rx="4" fill="#b99a5b"/>
+              <rect x="256" y="158" width="96" height="124" fill="#566a7c"/>
+              <path d="M256 250C280 220 300 240 352 200V282H256Z" fill="#3e5565"/>
+              <circle cx="320" cy="190" r="14" fill="#e8c98a"/>
+              <!-- chandelier -->
+              <path d="M196 28V70" stroke="#b99a5b" stroke-width="3"/>
+              <path d="M150 92Q196 66 242 92" fill="none" stroke="#b99a5b" stroke-width="4" stroke-linecap="round"/>
+              <g fill="#ffe7b0"><circle cx="152" cy="86" r="5"/><circle cx="196" cy="74" r="5"/><circle cx="240" cy="86" r="5"/></g>
+              <circle cx="196" cy="84" r="70" fill="url(#glow)"/>
+            </svg>
+
+            <div class="chip" id="chip"><i></i><span id="chipText">待機</span></div>
+            <button class="topbtn" id="toChat" type="button">チャット画面へ</button>
+
+            <div class="bubble" id="bubble" hidden><span class="bt" id="bubbleText"></span></div>
+            <div class="prop" id="prop" data-style="float" data-none="true"></div>
+            <div class="charbox" id="homeChar" role="button" tabindex="0" aria-label="お嬢様に触れる"></div>
+            <div class="zzz" id="zzz" hidden>Zzz</div>
+            <div class="actlabel" id="actLabel"></div>
+
+            <div class="dock" id="dock"></div>
+          </section>
+
+          <!-- チャット画面 -->
+          <section class="screen" id="chat" data-off="true" aria-label="チャット画面">
+            <div class="chatbg"></div>
+            <div class="chead">
+              <div class="mini" id="miniChar"></div>
+              <div class="cname"><b>お嬢様</b><span id="miniStatus">待機中</span></div>
+              <button class="topbtn" id="toHome" type="button" style="position:static">ホームへ</button>
+            </div>
+            <div class="cmsgs" id="chatMsgs"></div>
+            <div class="cin"><div class="inputbar"><input id="chatIn" type="text" placeholder="調べごとや依頼を書く" autocomplete="off"><button class="send" id="chatSend" type="button">送る</button></div></div>
+          </section>
+
+          <div class="inset top">使えない余白(上 59pt)</div>
+          <div class="inset bot">使えない余白(下 34pt)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-panel">
+      <div class="panel">
+        <h2>エンジンの状態をまねる</h2>
+        <div class="grp">待機(放置しているとき)</div>
+        <div class="seg" id="segIdle"></div>
+        <div class="grp">会話</div>
+        <div class="seg" id="segTalk"></div>
+        <div class="grp">作業(調べごと・依頼)</div>
+        <div class="seg" id="segWork"></div>
+        <div class="grp">表情(体の動きとは別に組み合わせる)</div>
+        <div class="seg" id="segExpr"></div>
+        <label class="sw" style="margin-top:12px"><input type="checkbox" id="swDemo" checked> 放置の再現(待機の動作が、数秒ごとに自動で変わる)</label>
+        <div class="grp">古時計の時刻(おおまかに 15 分きざみ)</div>
+        <div class="row" style="align-items:center"><input type="time" id="timeIn" aria-label="古時計に出す時刻" style="font:inherit;padding:3px 8px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg)"><button type="button" class="tbtn" id="timeNow">現在の時刻に戻す</button></div>
+        <label class="sw"><input type="checkbox" id="swDoze"> Hermes またはモデルへの接続が不調(居眠り)</label>
+      </div>
+
+      <div class="panel">
+        <h2>表示の設定</h2>
+        <label class="sw"><input type="checkbox" id="swShort"> 戻るまでの時間を、3分から10秒に縮めて確かめる</label>
+        <p class="grp" id="backIn" style="margin:2px 0 0"></p>
+        <label class="sw" style="margin-top:12px"><input type="checkbox" id="swInset"> iPhone 16 の使えない余白を表示する</label>
+      </div>
+
+      <div class="panel">
+        <h2>見てほしいこと</h2>
+        <ol class="look">
+          <li>「放置の再現」を数分眺めて、飽きないか。球体と目だけで、動作の違いが分かるか。</li>
+          <li>ホームの下の「文字で入力」「定型文」ボタンで、入り口を切り替えられます。使いやすいか。</li>
+          <li>キャラクターをタップすると、喜んで返事をします。軽いやりとりとして、ほどよいか。</li>
+          <li>「調べものをお願い」(または入力欄に「調べて」)と頼むと、チャット画面に切り替わります。3 分何も無いとホームへ戻ります(下で 10 秒に縮められます)。</li>
+          <li>左の古時計が、時刻を表しています。部屋の雰囲気に合っているか。</li>
+        </ol>
+      </div>
+
+      <div class="panel">
+        <h2>決めたいこと<span class="tag">未決</span></h2>
+        <p>いまのところ、モックで決める項目は残っていません。気になる点があれば教えてください。</p>
+        <ul class="ask">
+        </ul>
+        <p class="note" style="margin-top:10px">色・形・文章はすべて仮です。決まったことは <code>docs/design-direction.md</code> に書き足します。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var reduce = false;
+  try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+  /* ---------- 状態 ---------- */
+  var ACTS = {
+    tea:      { label: "お茶を飲んでいます",     g: "idle", prop: "cup" },
+    reading:  { label: "本を読んでいます",       g: "idle", prop: "book" },
+    snack:    { label: "お菓子を食べています",   g: "idle", prop: "cookie" },
+    window:   { label: "窓の外を眺めています",   g: "idle", prop: null },
+    listen:   { label: "お話を聞いています",     g: "talk", prop: null },
+    talk:     { label: "お話ししています",       g: "talk", prop: null },
+    research: { label: "調べています",           g: "work", prop: "mag" },
+    write:    { label: "書いています",           g: "work", prop: "paper" },
+    work:     { label: "作業しています",         g: "work", prop: "memo" }
+  };
+  var NAMES = { tea: "お茶を飲む", reading: "読書", snack: "お菓子", window: "窓の外", listen: "傾聴", talk: "お話", research: "調べる", write: "書く", work: "作業(汎用)" };
+  var S = { act: "tea", expr: "normal", doze: false, screen: "home", entry: "quick", demo: true, bubble: "" };
+  var msgs = [
+    { w: "her", t: "ごきげんよう、旦那様。お戻りになりましたのね。" },
+    { w: "me", t: "ただいま。今日は少し疲れたよ" },
+    { w: "her", t: "まあ、おつかれさまですわ。温かいお茶をご用意しますわね。" }
+  ];
+  var timers = [];
+  var lastTouch = 0;
+  function later(fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; }
+  function now() { return performance.now() / 1000; }
+
+  /* ---------- キャラクター(丸い体と2つの目) ---------- */
+  var uid = 0;
+  function Character(host) {
+    var n = ++uid;
+    host.innerHTML =
+      '<svg viewBox="0 0 200 200" aria-hidden="true"><defs>' +
+      '<radialGradient id="bg' + n + '" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc9e0"/></radialGradient>' +
+      '<clipPath id="cl' + n + '"><polygon points="-20,-20 20,-20 20,30 -20,30"/></clipPath>' +
+      '<clipPath id="cr' + n + '"><polygon points="-20,-20 20,-20 20,30 -20,30"/></clipPath></defs>' +
+      '<ellipse class="sh" cx="100" cy="186" rx="62" ry="8" fill="rgba(0,0,0,.28)"/>' +
+      '<g class="body"><circle cx="100" cy="110" r="72" fill="url(#bg' + n + ')"/>' +
+      [["L", 74, "cl"], ["R", 126, "cr"]].map(function (e) {
+        return '<g class="e' + e[0] + '" transform="translate(' + e[1] + ',106)">' +
+          '<g clip-path="url(#' + e[2] + n + ')"><ellipse class="ball" rx="9.5" ry="14" fill="#000"/></g>' +
+          '<path class="happy" d="M-11 5Q0 -11 11 5" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" opacity="0"/>' +
+          '<path class="shut" d="M-11 0Q0 7 11 0" fill="none" stroke="#000" stroke-width="4.5" stroke-linecap="round" opacity="0"/></g>';
+      }).join("") + '</g></svg>';
+    var svg = host.firstChild;
+    var P = {
+      body: svg.querySelector(".body"), sh: svg.querySelector(".sh"),
+      eL: svg.querySelector(".eL"), eR: svg.querySelector(".eR"),
+      poly: [svg.querySelector("#cl" + n + " polygon"), svg.querySelector("#cr" + n + " polygon")],
+      ball: [svg.querySelector(".eL .ball"), svg.querySelector(".eR .ball")],
+      happy: [svg.querySelector(".eL .happy"), svg.querySelector(".eR .happy")],
+      shut: [svg.querySelector(".eL .shut"), svg.querySelector(".eR .shut")]
+    };
+    var cur = { lx: 0, ly: 0, sc: 1, c: -20, k: 0, h: 0, z: 0 };
+    var nextBlink = now() + 2, blinkAt = -9;
+    return {
+      draw: function (t, dt, st) {
+        var T = pose(st, t);
+        var a = 1 - Math.exp(-dt * 9), b = 1 - Math.exp(-dt * 6);
+        cur.lx += (T.lx - cur.lx) * a; cur.ly += (T.ly - cur.ly) * a;
+        cur.sc += (T.sc - cur.sc) * b; cur.c += (T.c - cur.c) * b; cur.k += (T.k - cur.k) * b;
+        cur.h += (T.h - cur.h) * b; cur.z += (T.z - cur.z) * b;
+        if (t > nextBlink && !st.doze) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 3.5; }
+        var bp = (t - blinkAt) / 0.18, blink = bp >= 0 && bp <= 1 ? Math.sin(bp * Math.PI) : 0;
+        var c = cur.c + (16 - cur.c) * blink;
+        var br = Math.sin(t * 2 * Math.PI / (st.doze ? 5.5 : 3.6));
+        var sy = 1 + 0.018 * br + T.sy, sx = 1 - 0.01 * br - T.sy * 0.5;
+        P.body.setAttribute("transform", "translate(0," + T.ty.toFixed(2) + ") translate(100 180) rotate(" + T.rot.toFixed(2) + ") scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ") translate(-100 -180)");
+        P.sh.setAttribute("rx", (62 - T.ty * 0.6).toFixed(1));
+        [[P.eL, 74, -1], [P.eR, 126, 1]].forEach(function (e, i) {
+          var el = e[0];
+          el.setAttribute("transform", "translate(" + (e[1] + cur.lx * 9).toFixed(2) + "," + (106 + cur.ly * 8).toFixed(2) + ")");
+          P.ball[i].setAttribute("rx", (9.5 * cur.sc).toFixed(2)); P.ball[i].setAttribute("ry", (14 * cur.sc).toFixed(2));
+          var m = e[2] * cur.k;
+          P.poly[i].setAttribute("points", "-20," + (c - 20 * m).toFixed(2) + " 20," + (c + 20 * m).toFixed(2) + " 20,30 -20,30");
+          var hp = Math.max(0, Math.min(1, cur.h)), z = Math.max(0, Math.min(1, cur.z));
+          P.ball[i].parentNode.setAttribute("opacity", (1 - Math.max(hp, z)).toFixed(2));
+          P.happy[i].setAttribute("opacity", hp.toFixed(2));
+          P.shut[i].setAttribute("opacity", z.toFixed(2));
+        });
+      }
+    };
+  }
+  function frac(x) { return x - Math.floor(x); }
+  function pose(st, t) {
+    var o = { lx: 0, ly: 0, sc: 1, c: -20, k: 0, h: 0, z: 0, rot: 0, ty: 0, sy: 0 };
+    if (st.doze) { o.z = 1; o.ty = 4; o.sy = -0.03; o.rot = 3 * Math.sin(t * 0.7); return o; }
+    var a = st.act;
+    if (a === "tea") { var p = frac(t / 5); o.lx = .85; o.ly = .3; if (p > .6 && p < .85) { var s = Math.sin((p - .6) / .25 * Math.PI); o.rot = 7 * s; o.ty = -3 * s; o.c = -8; } }
+    else if (a === "reading") { o.lx = .3 + .6 * frac(t / 5); o.ly = .35 + .08 * (Math.floor(t / 5) % 3); o.c = -6; }
+    else if (a === "snack") { o.lx = .8; o.ly = .4; var q = Math.max(0, Math.sin(t * 2 * Math.PI / 1.7)); o.sy = -0.05 * q * q; o.ty = 2 * q * q; }
+    else if (a === "window") { o.lx = -.9; o.ly = -.35; o.c = -7; o.rot = -4 + 1.5 * Math.sin(t * .6); }
+    else if (a === "listen") { o.sc = 1.14; o.lx = .08 * Math.sin(t * .8); o.ly = .05; o.ty = -3 - 3 * Math.pow(Math.max(0, Math.sin(t * 2 * Math.PI / 3.2)), 3); }
+    else if (a === "talk") { var bob = Math.sin(t * 2 * Math.PI * 2.8) * (.6 + .4 * Math.sin(t * 1.3)); o.ty = -2.6 * Math.abs(bob); o.sy = .012 * bob; o.lx = .1 * Math.sin(t * .9); }
+    else if (a === "research") { o.lx = .85 * Math.sin(t * 2 * Math.PI / 1.8); o.ly = .12; o.c = -9; }
+    else if (a === "write") { o.lx = -.1 + .5 * frac(t / 2.2); o.ly = .55; o.c = -8; o.rot = 1.2 * Math.sin(t * 2 * Math.PI * 6) ; }
+    else if (a === "work") { o.lx = .55 * Math.sin(t * .8); o.ly = -.15; o.c = -9; }
+    if (st.expr === "happy") { o.h = 1; o.ty -= 2; }
+    if (st.expr === "worry") { o.k = .38; o.c = Math.max(o.c, -13); o.ly += .12; o.rot += -2; }
+    return o;
+  }
+
+  var homeChar = Character($("#homeChar")), miniChar = Character($("#miniChar"));
+
+  /* ---------- 小物 ---------- */
+  var PROPS = {
+    cup: '<svg viewBox="0 0 80 80"><g class="steam"><path d="M32 26q-5-7 0-13"/><path d="M46 26q-5-7 0-13"/></g><ellipse cx="40" cy="66" rx="30" ry="7" fill="#e7e1d4"/><path d="M20 34h40v14a20 20 0 0 1-40 0z" fill="#f6f1e7"/><ellipse cx="40" cy="34" rx="20" ry="5" fill="#b0763a"/><path d="M60 38h6a8 8 0 0 1 0 16h-8" fill="none" stroke="#f6f1e7" stroke-width="5"/></svg>',
+    book: '<svg viewBox="0 0 80 80"><path d="M6 24l34 8 34-8v40l-34 8-34-8z" fill="#7b3f4a"/><path d="M10 22l30 8v38l-30-8z" fill="#f6f1e7"/><path d="M70 22l-30 8v38l30-8z" fill="#ece5d6"/><path d="M16 34l18 5M16 42l18 5M16 50l18 5M64 34l-18 5M64 42l-18 5M64 50l-18 5" stroke="#b9b09c" stroke-width="2"/></svg>',
+    cookie: '<svg viewBox="0 0 80 80"><ellipse cx="40" cy="62" rx="30" ry="7" fill="#e7e1d4"/><circle cx="40" cy="42" r="22" fill="#d9a35f"/><g fill="#6a4128"><circle cx="32" cy="36" r="3"/><circle cx="46" cy="32" r="3"/><circle cx="48" cy="48" r="3"/><circle cx="34" cy="50" r="2.5"/></g></svg>',
+    paper: '<svg viewBox="0 0 80 80"><rect x="14" y="10" width="46" height="58" rx="3" fill="#f6f1e7" transform="rotate(-6 37 39)"/><path d="M22 24h30M22 33h30M22 42h22" stroke="#b9b09c" stroke-width="2.5" transform="rotate(-6 37 39)"/><path d="M52 62l20-30 6 4-20 30-8 4z" fill="#d9a35f"/></svg>',
+    memo: '<svg viewBox="0 0 80 80"><rect x="14" y="10" width="52" height="60" rx="5" fill="#f6f1e7"/><rect x="28" y="6" width="24" height="10" rx="4" fill="#8a7a66"/><path d="M24 30l5 5 9-10M44 32h14M24 48l5 5 9-10M44 50h14" fill="none" stroke="#7b3f4a" stroke-width="3" stroke-linecap="round"/></svg>',
+    mag: '<svg viewBox="0 0 80 80"><rect x="10" y="12" width="46" height="58" rx="3" fill="#f6f1e7"/><path d="M18 26h30M18 35h30M18 44h22" stroke="#b9b09c" stroke-width="2.5"/><g class="mag"><circle cx="46" cy="40" r="15" fill="rgba(200,230,255,.35)" stroke="#b99a5b" stroke-width="5"/><path d="M57 51l14 14" stroke="#b99a5b" stroke-width="6" stroke-linecap="round"/></g></svg>'
+  };
+  var shownProp = null;
+  function renderProp() {
+    var a = ACTS[S.act], el = $("#prop");
+    var key = (!S.doze && a.prop) ? a.prop : null;
+    if (key !== shownProp) { shownProp = key; if (key) el.innerHTML = PROPS[key]; }
+    el.setAttribute("data-none", key ? "false" : "true");
+  }
+
+  /* ---------- 画面の描画 ---------- */
+  function bubbleLine() { for (var i = msgs.length - 1; i >= 0; i--) if (msgs[i].w === "her") return msgs[i].t; return ""; }
+  function renderMsgs(box, list, withWork) {
+    box.innerHTML = "";
+    list.forEach(function (m) { var d = document.createElement("div"); d.className = "m " + m.w; d.textContent = m.t; box.appendChild(d); });
+    if (withWork && ACTS[S.act].g === "work" && !S.doze) {
+      var w = document.createElement("div"); w.className = "work"; w.innerHTML = '<span class="dots"><span></span><span></span><span></span></span><span>' + ACTS[S.act].label + '</span>'; box.appendChild(w);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+  function renderDock() {
+    var d = $("#dock");
+    d.innerHTML = '<div class="dockrow"></div>';
+    var row = d.firstChild;
+    var sw = document.createElement("button"); sw.type = "button"; sw.className = "swbtn";
+    sw.textContent = S.entry === "quick" ? "文字で入力" : "定型文";
+    sw.setAttribute("aria-label", S.entry === "quick" ? "自由に文字を入力する入力欄に切り替える" : "定型文のボタンに切り替える");
+    sw.onclick = function () { S.entry = S.entry === "quick" ? "text" : "quick"; renderDock(); if (S.entry === "text") $("#dockIn").focus(); };
+    if (S.entry === "quick") {
+      var q = document.createElement("div"); q.className = "qrs";
+      ["おはよう", "つかれた", "ありがとう", "調べものをお願い"].forEach(function (t) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "qr"; b.textContent = t; b.onclick = function () { send(t); }; q.appendChild(b);
+      });
+      row.appendChild(q); row.appendChild(sw);
+    } else {
+      row.appendChild(sw);
+      var f = document.createElement("div"); f.className = "inputbar"; f.style.flex = "1"; f.style.minWidth = "0";
+      f.innerHTML = '<input id="dockIn" type="text" placeholder="お嬢様に話しかける" autocomplete="off"><button class="send" id="dockSend" type="button">送る</button>';
+      row.appendChild(f);
+      $("#dockSend").onclick = function () { var i = $("#dockIn"); send(i.value); i.value = ""; };
+      $("#dockIn").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) { send(e.target.value); e.target.value = ""; } };
+    }
+  }
+  function renderHome() {
+    var a = ACTS[S.act];
+    $("#chipText").textContent = S.doze ? "不調" : ({ idle: "待機", talk: "お話", work: "作業" })[a.g];
+    $("#chip").className = "chip" + (S.doze ? " off" : "");
+    $("#actLabel").textContent = S.doze ? "うとうとしていましたわ…(つなぎ直しています)" : a.label;
+    $("#zzz").hidden = !S.doze;
+    var show = !S.doze && S.bubble;
+    var b = $("#bubble"); if (show) $("#bubbleText").textContent = S.bubble; b.hidden = !show;
+    renderProp();
+    renderDock();
+  }
+  function renderChat() {
+    renderMsgs($("#chatMsgs"), msgs, true);
+    $("#miniStatus").textContent = S.doze ? "接続が不調(つなぎ直しています)" : a2s();
+  }
+  function a2s() { return ACTS[S.act].label; }
+  function setScreen(sc) {
+    S.screen = sc; if (sc === "chat") lastChat = Date.now();
+    $("#home").setAttribute("data-off", sc === "home" ? "false" : "true");
+    $("#chat").setAttribute("data-off", sc === "chat" ? "false" : "true");
+    if (sc === "chat") renderChat();
+  }
+  function renderAll() { renderHome(); renderChat(); syncControls(); }
+
+  function setAct(id, fromUser) {
+    S.act = id;
+    var g = ACTS[id].g;
+    if (g === "work") setScreen("chat");
+    
+    if (g === "idle") S.bubble = S.bubble && Date.now() < bubbleUntil ? S.bubble : "";
+    renderAll();
+  }
+  var bubbleUntil = 0;
+  var lastChat = Date.now(), short = false;
+  function limit() { return short ? 10000 : 180000; }
+  setInterval(function () {
+    var el = $("#backIn");
+    if (S.screen !== "chat") { el.textContent = "いまはホーム画面です"; return; }
+    if (ACTS[S.act].g === "work" && !S.doze) { lastChat = Date.now(); el.textContent = "作業中は、ホームへ戻りません"; return; }
+    var left = limit() - (Date.now() - lastChat);
+    if (left <= 0) { setScreen("home"); return; }
+    var sec = Math.ceil(left / 1000);
+    el.textContent = "ホームへ戻るまで あと " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  }, 500);
+  $("#chatIn").addEventListener("input", function () { lastChat = Date.now(); });
+
+  /* ---------- 会話のまね ---------- */
+  var idleBefore = "tea";
+  function send(text) {
+    text = (text || "").trim(); if (!text) return;
+    lastTouch = Date.now(); lastChat = Date.now();
+    timers.forEach(clearTimeout); timers = [];
+    if (ACTS[S.act].g === "idle") idleBefore = S.act;
+    msgs.push({ w: "me", t: text }); S.expr = "normal";
+    S.bubble = "…"; bubbleUntil = Date.now() + 99999;
+    setAct("listen");
+    var research = /調べ|検索|探して|お願い/.test(text);
+    later(function () {
+      if (research) {
+        msgs.push({ w: "her", t: "承知いたしましたわ。さっそく調べてまいります。" });
+        S.expr = "normal"; setAct("talk"); say("承知いたしましたわ。調べてまいります。", 3000);
+        later(function () { S.bubble = ""; setAct("research"); }, 2400);
+        later(function () {
+          msgs.push({ w: "her", t: "調べがつきましたわ。結果は、のちほどまとめてお伝えしますわね。" });
+          S.expr = "happy"; setAct("talk"); say("調べがつきましたわ。", 4000);
+        }, 9000);
+        later(function () { S.expr = "normal"; S.bubble = ""; bubbleUntil = 0; setAct(idleBefore); }, 13000);
+      } else {
+        var r = /疲|つかれ/.test(text) ? "まあ、おつかれさまですわ。少しお休みになってくださいませ。" : /ありがとう/.test(text) ? "どういたしまして。お役に立てて光栄ですわ。" : "ええ、うかがいましたわ。もう少し詳しく聞かせてくださいませ。";
+        msgs.push({ w: "her", t: r }); S.expr = /ありがとう/.test(text) ? "happy" : "normal"; setAct("talk"); say(r, 5000);
+        later(function () { S.expr = "normal"; setAct(idleBefore); }, 5200);
+      }
+    }, 900);
+  }
+
+  /* タッチ */
+  function say(text, ms) {
+    S.bubble = text; bubbleUntil = Date.now() + ms;
+    later(function () { if (S.bubble === text) { S.bubble = ""; bubbleUntil = 0; renderHome(); } }, ms);
+  }
+  function poke() {
+    lastTouch = Date.now();
+    if (S.doze) return;
+    var lines = ["まあ、くすぐったいですわ。", "ふふ、いかがなさいましたの?", "ごきげんよう、旦那様。"];
+    S.expr = "happy"; say(lines[Math.floor(Math.random() * lines.length)], 5000); renderHome();
+    later(function () { S.expr = "normal"; }, 3000);
+  }
+  $("#homeChar").addEventListener("click", poke);
+  $("#homeChar").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(); } });
+
+  /* ---------- 操作パネル ---------- */
+  function seg(id, name, items, get, set) {
+    var box = $(id); box.innerHTML = "";
+    items.forEach(function (it) {
+      var i = document.createElement("input"), l = document.createElement("label"), uidv = name + "_" + it[0];
+      i.type = "radio"; i.name = name; i.id = uidv; i.value = it[0]; l.htmlFor = uidv; l.textContent = it[1];
+      i.addEventListener("change", function () { set(it[0]); });
+      box.appendChild(i); box.appendChild(l);
+    });
+  }
+  var actRadioName = "act";
+  function actSeg(box, ids) { seg(box, actRadioName + box, ids.map(function (k) { return [k, NAMES[k]]; }), null, function (v) { userSet(v); }); }
+  function userSet(v) { lastTouch = Date.now(); timers.forEach(clearTimeout); timers = []; S.bubble = ""; setAct(v, true); }
+  actSeg("#segIdle", ["tea", "reading", "snack", "window"]);
+  actSeg("#segTalk", ["listen", "talk"]);
+  actSeg("#segWork", ["research", "write", "work"]);
+  seg("#segExpr", "expr", [["normal", "通常"], ["happy", "喜び"], ["worry", "困り"]], null, function (v) { lastTouch = Date.now(); S.expr = v; });
+  function syncControls() {
+    var map = { act: Object.keys(ACTS), };
+    Object.keys(ACTS).forEach(function (k) { var e = document.querySelector('input[type=radio][value="' + k + '"][id$="_' + k + '"]'); if (e) e.checked = (k === S.act); });
+    [["expr", S.expr]].forEach(function (p) {
+      var e = document.getElementById(p[0] + "_" + p[1]); if (e) e.checked = true;
+    });
+  }
+  $("#swDemo").onchange = function (e) { S.demo = e.target.checked; };
+  $("#swDoze").onchange = function (e) { S.doze = e.target.checked; renderAll(); };
+  $("#swShort").onchange = function (e) { short = e.target.checked; lastChat = Date.now(); };
+  $("#swInset").onchange = function (e) { $("#phone").classList.toggle("show-insets", e.target.checked); };
+  $("#toChat").onclick = function () { setScreen("chat"); };
+  $("#toHome").onclick = function () { setScreen("home"); };
+  $("#chatSend").onclick = function () { var i = $("#chatIn"); send(i.value); i.value = ""; };
+  $("#chatIn").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) { send(e.target.value); e.target.value = ""; } };
+
+  /* 古時計 */
+  var clockOv = null;
+  function clockTick() {
+    var h, m;
+    if (clockOv) { h = clockOv[0]; m = clockOv[1]; } else { var d = new Date(); h = d.getHours(); m = d.getMinutes(); }
+    m = Math.round(m / 15) * 15; if (m === 60) { m = 0; h += 1; }
+    var ha = ((h % 12) + m / 60) * 30, ma = m * 6;
+    $("#hHand").setAttribute("transform", "rotate(" + ha + " 50 440)");
+    $("#mHand").setAttribute("transform", "rotate(" + ma + " 50 440)");
+  }
+  $("#timeIn").addEventListener("input", function (e) { var v = e.target.value.split(":"); clockOv = v.length === 2 ? [+v[0], +v[1]] : null; clockTick(); });
+  $("#timeNow").onclick = function () { clockOv = null; $("#timeIn").value = ""; clockTick(); };
+  setInterval(clockTick, 5000); clockTick();
+
+  /* 放置の再現(エンジンの待機ループのまね) */
+  var idleList = ["tea", "reading", "snack", "window"], idleIx = 0;
+  setInterval(function () {
+    if (!S.demo || S.doze || Date.now() - lastTouch < 12000) return;
+    if (ACTS[S.act].g !== "idle") return;
+    idleIx = (idleIx + 1) % idleList.length;
+    S.expr = Math.random() < .25 ? "happy" : "normal";
+    setAct(idleList[idleIx]);
+    later(function () { if (S.expr === "happy") { S.expr = "normal"; } }, 2500);
+  }, 7000);
+
+  /* ---------- 拡大縮小と描画ループ ---------- */
+  function fit() {
+    var w = $("#colPhone").clientWidth;
+    document.documentElement.style.setProperty("--s", String(Math.min(1, (w || 393) / 393)));
+  }
+  window.addEventListener("resize", fit); fit();
+
+  var last = now();
+  function loop() {
+    var t = now(), dt = Math.min(.05, t - last); last = t;
+    var st = { act: S.act, expr: S.expr, doze: S.doze };
+    homeChar.draw(t, dt, st); miniChar.draw(t, dt, st);
+    if (!reduce) requestAnimationFrame(loop);
+  }
+  if (reduce) { setInterval(loop, 300); } else { requestAnimationFrame(loop); }
+
+  renderAll();
+})();
+</script>
