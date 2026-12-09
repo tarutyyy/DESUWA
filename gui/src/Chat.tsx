@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { chatReducer, initialChat, parseChatEvent } from "./chatReducer.ts";
 import { checkBeforeSend, countChars, describeSend, shouldSendOnKey } from "./chatInput.ts";
+import { shouldSendTyping } from "./typingGate.ts";
 import { useEventSource } from "./useEventSource.ts";
 
 export function Chat() {
@@ -11,6 +12,7 @@ export function Chat() {
   const [maxChars, setMaxChars] = useState<number | null>(null);
   const counter = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
+  const typing = useRef<{ lastSentAt: number | null; inFlight: boolean }>({ lastSentAt: null, inFlight: false });
   const stick = useRef(true); // いちばん下を見ているときだけ、自動で追いかける
 
   useEventSource("/chat/stream", "chat", parseChatEvent, dispatch);
@@ -53,6 +55,18 @@ export function Chat() {
     setNotice(message);
   }
 
+  // 入力が変わるたびに、「入力中」の合図を送ってよいか聞く。失敗は、無視する(取りこぼしても害がない)。同時に送るのは1件だけ。
+  function notifyTyping(value: string) {
+    const t = typing.current;
+    const now = Date.now();
+    if (t.inFlight || !shouldSendTyping(value, now, t.lastSentAt)) return;
+    t.lastSentAt = now;
+    t.inFlight = true;
+    fetch("/events", { method: "POST", body: JSON.stringify({ type: "user.typing" }) })
+      .catch(() => {})
+      .finally(() => { t.inFlight = false; });
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (shouldSendOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) {
       e.preventDefault();
@@ -85,7 +99,7 @@ export function Chat() {
           value={text}
           rows={2}
           placeholder="発言を入力(Enter で送信、Shift+Enter で改行)"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); notifyTyping(e.target.value); }}
           onKeyDown={onKeyDown}
           aria-label="発言"
         />
