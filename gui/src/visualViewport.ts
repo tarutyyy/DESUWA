@@ -3,7 +3,7 @@
 // そこで、いま実際に見えている範囲(visualViewport)を測って、CSS の変数に入れる。
 //   --vv-h: 見えている高さ / --vv-top: 見えている範囲の上端(iPhone がページを勝手にずらした分)
 //   --full-h: キーボードが無いときの高さ(ホーム画面は、この高さのまま動かさない)
-//   --kb-h: キーボードの高さ(一度出たら覚える。初めは画面の 40%)。ホーム画面の下の「コンソール」の高さに使う
+//   --kb-h: キーボードの高さ(一度出たら覚える。初めは画面の 48%)。ホーム画面の下の「コンソール」の高さに使う
 //   data-kb: キーボードが出ている間、<html> に付く
 const KEYBOARD_MIN_PX = 120; // これ以上縮んだら、キーボードが出ているとみなす(アドレスバーの出し入れは、これより小さい)
 
@@ -17,14 +17,16 @@ export function followVisualViewport(): () => void {
   const root = document.documentElement;
   let fullH = Math.max(window.innerHeight, vv.height);
   let lastW = window.innerWidth;
-  let kbH = readKb();
+  let kbH = readKb(); // 覚えた値
+  let shownKb = kbH; // 画面に使っている値(キーボードが出ている間は、変えない。変えると部屋が動く)
   const apply = () => {
     if (window.innerWidth !== lastW) { lastW = window.innerWidth; fullH = 0; } // 向きが変わったら、測り直す
     fullH = Math.max(fullH, window.innerHeight, vv.height + vv.offsetTop);
     const kb = fullH - (vv.height + vv.offsetTop) > KEYBOARD_MIN_PX || fullH - vv.height > KEYBOARD_MIN_PX;
     const measured = fullH - (vv.height + vv.offsetTop);
     if (kb && measured > KEYBOARD_MIN_PX && Math.abs(measured - kbH) > 2) { kbH = measured; saveKb(kbH); }
-    root.style.setProperty("--kb-h", `${kbH > 0 ? kbH : Math.round(fullH * 0.4)}px`);
+    if (!kb) shownKb = kbH;
+    root.style.setProperty("--kb-h", `${shownKb > 0 ? shownKb : Math.round(fullH * 0.48)}px`);
     root.style.setProperty("--vv-h", `${vv.height}px`);
     root.style.setProperty("--vv-top", `${vv.offsetTop}px`);
     root.style.setProperty("--full-h", `${fullH}px`);
