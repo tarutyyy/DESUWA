@@ -4,8 +4,7 @@ import { StatePanel } from "./StatePanel.tsx";
 export function App() {
   return (
     <main>
-      <h1>DESUWA</h1>
-      <StatePanel />
+      <StatePanel heading={<h1>DESUWA</h1>} />
       <Chat />
     </main>
   );

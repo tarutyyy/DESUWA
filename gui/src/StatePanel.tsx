@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ACTIVITY_LABELS, EXPRESSION_LABELS, MODE_LABELS, labelOf, parseState } from "./labels.ts";
 import type { Label } from "./labels.ts";
 import { useEventSource } from "./useEventSource.ts";
@@ -15,11 +16,14 @@ function Chip({ title, label }: { title: string; label: Label | null }) {
 }
 
 // 状態の表示。意味は、色だけでなく、必ず文字でも出す。
-export function StatePanel() {
+export function StatePanel({ heading }: { heading?: ReactNode }) {
   const { data, status } = useEventSource("/state/stream", "state", parseState);
   return (
     <section aria-label="お嬢様の状態">
-      <p className="link" data-status={status} role="status">コア: {LINK_TEXT[status]}</p>
+      <div className="top">
+        {heading}
+        <p className="link" data-status={status} role="status">コア: {LINK_TEXT[status]}</p>
+      </div>
       <div className="chips">
         <Chip title="モード" label={data ? labelOf(MODE_LABELS, data.mode) : null} />
         <Chip title="していること" label={data ? labelOf(ACTIVITY_LABELS, data.activity) : null} />

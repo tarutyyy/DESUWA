@@ -12,12 +12,19 @@
   }
 }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
-main { max-width: 40rem; margin: 0 auto; padding: 0 16px 16px; }
-h1 { font-size: 1.25rem; }
-.link { color: var(--muted); font-size: 0.875rem; margin: 0 0 8px; }
+html, body, #root { height: 100%; }
+/* 画面の高さいっぱいの縦の並び: 上=状態、中=履歴(ここだけ伸び縮み・スクロール)、下=入力欄。dvh は、アドレスバーの出し入れで変わる「実際に見えている高さ」。 */
+main {
+  box-sizing: border-box; max-width: 40rem; height: 100vh; height: 100dvh; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); /* 下端の余白(ホームバー)を避ける */
+}
+h1 { font-size: 1.125rem; margin: 0; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.link { color: var(--muted); font-size: 0.8125rem; margin: 0; }
 .link[data-status="closed"] { color: #c0392b; font-weight: bold; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: flex; flex-direction: column; min-width: 7rem; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } /* 3つを横に等分して、1行に収める */
+.chip { display: flex; flex-direction: column; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
 .chip[data-tone="blue"] { background: var(--blue); }
 .chip[data-tone="green"] { background: var(--green); }
 .chip[data-tone="orange"] { background: var(--orange); }
@@ -25,20 +32,21 @@ h1 { font-size: 1.25rem; }
 .chip[data-tone="red"] { background: var(--red); }
 .chip[data-empty="true"] { opacity: 0.5; }
 .chip-title { font-size: 0.75rem; color: var(--muted); }
-.chip-text { font-size: 1.125rem; font-weight: bold; }
+.chip-text { font-size: 1.125rem; font-weight: bold; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .chip { padding: 6px 8px; } .chip-text { font-size: 0.9375rem; } }
 
-.chat { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
-.log { display: flex; flex-direction: column; gap: 8px; height: 50vh; min-height: 12rem; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.log { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
 .empty { color: var(--muted); margin: auto; }
 .bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); }
 .bubble[data-from="me"] { align-self: flex-end; background: var(--blue); }
 .bubble[data-from="ojo"] { align-self: flex-start; background: var(--gray); }
 .bubble[data-status="failed"] { background: var(--red); }
 .failed { color: var(--muted); }
-.notice { min-height: 1.25rem; color: #c0392b; font-size: 0.875rem; }
+.notice { min-height: 1.1rem; color: #c0392b; font-size: 0.875rem; }
 .composer { display: flex; gap: 8px; }
 .composer textarea { flex: 1; font: inherit; padding: 8px; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; }
-.composer button { font: inherit; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--gray); color: var(--fg); cursor: pointer; }
+.composer button { font: inherit; min-height: 44px; min-width: 56px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--gray); color: var(--fg); cursor: pointer; }
 .composer button:disabled { opacity: 0.5; cursor: default; }
 .count { margin: 0; text-align: right; font-size: 0.75rem; color: var(--muted); }
 .count[data-over="true"] { color: #c0392b; font-weight: bold; }

@@ -88,7 +88,7 @@ export function Chat() {
         {chat.bubbles.length === 0 && <p className="empty">話しかけてみましょう。</p>}
         {chat.bubbles.map((b) => (
           <div key={b.id} className="bubble" data-from={b.from} data-status={b.status}>
-            {b.text}
+            {b.text.replace(/^\s+/, "")}{/* 返事の頭の空行は、見せない(モデルが付けることがある) */}
             {b.status === "failed" && <small className="failed">{b.text === "" ? "" : " "}(返事が届きませんでした)</small>}
             {b.status === "interrupted" && <small className="failed"> (つながりが切れている間に終わりました。続きが欠けているかもしれません)</small>}
           </div>
