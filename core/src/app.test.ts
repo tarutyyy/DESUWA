@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { createApp } from "./app.ts";
 import { DEFAULT_CONFIG } from "./engine/config.ts";
 import { createSseParser } from "./sse-parse.ts";
+import { fakeClock } from "../test/fake-clock.ts";
 
 const SECRET = "s";
 
@@ -289,4 +290,147 @@ test("/chat → Hermes: run を始められなかった(鍵違い)ときも /cha
   } finally {
     await app.stop();
   }
+});
+
+// ---- 3-6: 返事の終わりで「お話中」を戻す ----
+// 返事の流れを、試験の側から1件ずつ流し、閉じられる偽の Hermes。
+function controlledHermes() {
+  const runs: { push: (s: string) => void; close: () => void }[] = [];
+  const enc = new TextEncoder();
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    if (init.method === "POST") {
+      runs.push(undefined as never);
+      return Response.json({ run_id: `run_${runs.length}`, status: "started", replayed: false }, { status: 202 });
+    }
+    const n = Number(String(_url).split("/").at(-2)!.slice(4));
+    return new Response(new ReadableStream({
+      start(c) {
+        runs[n - 1] = { push: (s) => { try { c.enqueue(enc.encode(s)); } catch { /* 切れたあとに届いた分は、どこにも行かない */ } }, close: () => { try { c.close(); } catch { /* 閉じ済み */ } } };
+        init.signal?.addEventListener("abort", () => { try { c.error(new Error("aborted")); } catch { /* 閉じ済み */ } });
+      },
+    }), { status: 200, headers: { "content-type": "text/event-stream" } });
+  }) as unknown as typeof fetch;
+  return { fetchFn, run: (n: number) => runs[n - 1]! };
+}
+const until = async (cond: () => boolean) => { for (let i = 0; !cond() && i < 200; i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(cond(), "条件が満たされませんでした"); };
+
+// 偽の時計で動かす。各 advance で、駆動役が起きて状態が進む(最短表示時間の分も、ここで進む)。
+async function startTalk(h: { fetchFn: typeof fetch }, over: Partial<Parameters<typeof createApp>[0]> = {}) {
+  const clock = fakeClock();
+  const r = await startWithHermes(h as never, { now: clock.now, timers: clock.timers, ...over });
+  clock.advance(2000); // 待機の最短表示(1.5秒)を済ませる
+  return { ...r, clock };
+}
+const mode = (app: { driver: { current: () => { mode: string } } }) => app.driver.current().mode;
+const expr = (app: { driver: { current: () => { expression: string } } }) => app.driver.current().expression;
+
+test("返事の間は「お話中」。返事が最後まで届いたら戻り、困り顔にはならない", async () => {
+  const h = controlledHermes();
+  const { app, base, ended, clock } = await startTalk(h);
+  try {
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    assert.equal(mode(app), "talk");
+    await until(() => h.run(1) !== undefined);
+    h.run(1).push(delta("ごきげんよう"));
+    await new Promise((r) => setTimeout(r, 30));
+    clock.advance(5000);
+    assert.equal(mode(app), "talk"); // 返事の途中は、時間がたっても、お話中のまま
+    h.run(1).push(completed("ごきげんよう")); h.run(1).close();
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.equal(expr(app), "neutral");
+  } finally { await app.stop(); }
+});
+
+test("返事が失敗・中止・中断で終わったら、お話中が戻り、困り顔になる", async () => {
+  for (const ev of ["run.failed", "run.cancelled", "run.interrupted"]) {
+    const h = controlledHermes();
+    const { app, base, ended, clock } = await startTalk(h);
+    try {
+      assert.equal((await say(base, "こんにちは")).status, 202);
+      await until(() => h.run(1) !== undefined);
+      h.run(1).push(frame({ event: ev })); h.run(1).close();
+      await until(() => ended.length === 1);
+      clock.advance(2000);
+      assert.notEqual(mode(app), "talk", ev);
+      assert.equal(expr(app), "trouble", ev);
+    } finally { await app.stop(); }
+  }
+});
+
+test("終わりの印が来ないまま流れが切れたときも、お話中が戻り、困り顔になる", async () => {
+  const h = controlledHermes();
+  const { app, base, ended, clock } = await startTalk(h);
+  try {
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    await until(() => h.run(1) !== undefined);
+    h.run(1).close(); // 終わりの印なしで閉じる
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.equal(expr(app), "trouble");
+    assert.deepEqual(ended, ["lost"]);
+  } finally { await app.stop(); }
+});
+
+test("run を始められなかったときも、お話中が戻り、困り顔になる(固まらない)", async () => {
+  const { app, base, ended, clock } = await startTalk(
+    fakeHermes(() => []),
+    { hermes: { baseUrl: "http://h", apiKey: "k", sleep: async () => {}, fetch: (async () => Response.json({}, { status: 401 })) as unknown as typeof fetch } },
+  );
+  try {
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.equal(expr(app), "trouble");
+    assert.deepEqual(ended, ["not-started"]);
+  } finally { await app.stop(); }
+});
+
+test("発言が重なったら、すべての返事が終わるまでお話中。途中の返事が終わっただけでは戻らない", async () => {
+  const h = controlledHermes();
+  const { app, base, ended, clock } = await startTalk(h);
+  try {
+    assert.equal((await say(base, "いち")).status, 202);
+    assert.equal((await say(base, "に")).status, 202);
+    await until(() => h.run(1) !== undefined);
+    h.run(1).push(completed("")); h.run(1).close();
+    await until(() => ended.length === 1);
+    clock.advance(5000);
+    assert.equal(mode(app), "talk"); // 2つ目が残っている
+    await until(() => h.run(2) !== undefined);
+    h.run(2).push(completed("")); h.run(2).close();
+    await until(() => ended.length === 2);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.deepEqual(ended, ["completed", "completed"]);
+  } finally { await app.stop(); }
+});
+
+test("返事が時間内に終わらなければ、コアが失敗として終わらせ、お話中が戻る。遅れて届いた返事は無視する", async () => {
+  const h = controlledHermes();
+  const replyClock = fakeClock(); // 打ち切り用(状態の時計とは別)
+  const { app, base, ended, clock } = await startTalk(h, { replyTimeoutMs: 600_000, replyTimers: replyClock.once });
+  try {
+    const reading = readChat(base, 2);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    await until(() => h.run(1) !== undefined);
+    h.run(1).push(delta("途中まで"));
+    await until(() => replyClock.count() === 1);
+    clock.advance(30_000);
+    assert.equal(mode(app), "talk"); // 打ち切りの前は、お話中のまま
+    replyClock.advance(600_000);
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.equal(expr(app), "trouble");
+    assert.deepEqual(await (await reading).until(), [{ type: "speech.delta", text: "途中まで" }, { type: "speech.failed" }]);
+    assert.deepEqual(ended, ["timeout"]);
+    h.run(1).push(completed("遅れて")); // 無視される(エラーにもならない)
+    await new Promise((r) => setTimeout(r, 30));
+    assert.deepEqual(ended, ["timeout"]);
+  } finally { await app.stop(); }
 });

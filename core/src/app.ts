@@ -13,6 +13,7 @@ import { createChatFlow } from "./chat-flow.ts";
 import type { ChatTurn } from "./chat-flow.ts";
 import { createChatStream } from "./chat-stream.ts";
 import { createHermesClient } from "./hermes-client.ts";
+import type { StartRunResult } from "./hermes-client.ts";
 import { createReplyRelay } from "./reply-relay.ts";
 import type { ReplyOutcome } from "./reply-relay.ts";
 import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
@@ -30,7 +31,9 @@ export type AppDeps = {
   log?: (message: string) => void;
   newSessionId?: () => string; // セッションの名札の作り方(試験で差し替える)
   hermes?: { baseUrl: string; apiKey: string; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; newKey?: () => string };
-  onReplyEnded?: (turn: ChatTurn, outcome: ReplyOutcome) => void; // 返事の終わり方。エンジンへは 3-6 でつなぐ
+  onReplyEnded?: (turn: ChatTurn, outcome: ReplyOutcome) => void; // 返事が1つ終わるたびの通知(観察・試験用。エンジンへは app が自分で伝える)
+  replyTimeoutMs?: number; // 1回の返事の長さの上限(安全網)。省略すると 10分
+  replyTimers?: Timers; // その打ち切りのタイマー(試験で差し替える)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
 
@@ -75,21 +78,41 @@ export function createApp(deps: AppDeps) {
   const hermes = deps.hermes ? createHermesClient({ ...deps.hermes, log }) : null;
   const relay = hermes
     ? createReplyRelay({
-        follow: (runId, onEvent) => hermes.followRun(runId, onEvent),
+        follow: (runId, onEvent, signal) => hermes.followRun(runId, onEvent, signal),
         publish: (e) => chatStream.publish(e),
-        onReplyEnded: deps.onReplyEnded,
+        onReplyEnded: (turn, outcome) => replyEnded(turn, outcome),
+        timeoutMs: deps.replyTimeoutMs,
+        timers: deps.replyTimers,
         log,
       })
     : null;
+  // 「お話中」は、受け付けた発言のすべての返事が終わってから戻す(エンジンの事実は1つだけなので)。
+  // 途中の返事が終わっただけでは、reply.ended を送らない。最後に終わった返事の成否を伝える。
+  let pendingReplies = 0;
+  function replyEnded(turn: ChatTurn, outcome: ReplyOutcome) {
+    pendingReplies = Math.max(0, pendingReplies - 1);
+    if (pendingReplies === 0) {
+      try {
+        driver.submit({ type: "reply.ended", ok: outcome === "completed" });
+      } catch (e) {
+        log(`chat: reply.ended の受け渡しで失敗: ${(e as Error).message}`);
+      }
+    }
+    try { deps.onReplyEnded?.(turn, outcome); } catch (e) { log(`chat: 終わりの通知で失敗: ${(e as Error).message}`); }
+  }
   let startChain: Promise<unknown> = Promise.resolve();
   const deliver = hermes && relay
     ? (turn: ChatTurn) => {
-        const started = startChain.then(() =>
-          hermes.startRun({ input: turn.message.parts[0].text, sessionId: turn.sessionId }));
-        startChain = started.catch(() => {});
-        void started
-          .then((r) => relay.enqueue(turn, r))
-          .catch((e) => log(`hermes: 結果の受け渡しで失敗: ${(e as Error).message}`));
+        pendingReplies++;
+        // run の開始は投げない作りだが、万一投げても、返事の終わりが必ず1回は来るようにする。
+        const started = startChain
+          .then(() => hermes.startRun({ input: turn.message.parts[0].text, sessionId: turn.sessionId }))
+          .catch((e): StartRunResult => {
+            log(`hermes: run の開始で想定外の失敗: ${(e as Error).message}`);
+            return { ok: false, reason: "network" };
+          });
+        startChain = started;
+        void started.then((r) => relay.enqueue(turn, r));
       }
     : undefined;
   const chatFlow = createChatFlow({

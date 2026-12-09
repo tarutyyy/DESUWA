@@ -8,6 +8,7 @@ const app = createApp({
   engineConfig: loadConfig(join(import.meta.dirname, "..", "config", "engine.json")),
   hermes: { baseUrl: config.hermesUrl, apiKey: config.hermesApiKey },
   maxChatChars: config.maxChatChars,
+  replyTimeoutMs: config.replyTimeoutMs,
   log: (m) => console.log(m),
 });
 app.driver.subscribe((state) => console.log(`state: ${JSON.stringify(state)}`));

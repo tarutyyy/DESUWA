@@ -137,7 +137,9 @@ function sseResponse(chunks: string[], opts: { hold?: boolean; status?: number; 
     start(c) {
       for (const ch of chunks) c.enqueue(enc.encode(ch));
       if (!opts.hold) c.close();
-      opts.signal?.addEventListener("abort", () => { try { c.error(new Error("aborted")); } catch { /* すでに閉じている */ } });
+      const stop = () => { try { c.error(new Error("aborted")); } catch { /* すでに閉じている */ } };
+      if (opts.signal?.aborted) stop(); // 本物の fetch と同じく、止める操作がすでに出ていたら、すぐ失敗する
+      else opts.signal?.addEventListener("abort", stop);
     },
   }), { status: opts.status ?? 200, headers: { "content-type": "text/event-stream" } });
 }
@@ -154,7 +156,7 @@ function followSetup(res: Response | ((signal: AbortSignal) => Response | Promis
     }) as unknown as typeof fetch,
   });
   const events: HermesRunEvent[] = [];
-  return { calls, logs, events, follow: (id = "run_1") => client.followRun(id, (e) => events.push(e)) };
+  return { calls, logs, events, follow: (id = "run_1", signal?: AbortSignal) => client.followRun(id, (e) => events.push(e), signal) };
 }
 
 test("返事の流れ: 正しい宛先と鍵でつなぎ、届いた順に1件ずつ渡す。コメント行は読み飛ばす", async () => {
@@ -238,4 +240,19 @@ test("返事の流れ: 渡し先が失敗しても、続きを読む。鍵と言
   assert.deepEqual(seen, ["message.delta", "run.completed"]);
   assert.ok(!JSON.stringify(logs).includes("SECRET-KEY-123"));
   assert.ok(!JSON.stringify(logs).includes("ひみつの言葉"));
+});
+
+test("返事の流れ: 呼ぶ側が signal で止めたら、流れを閉じて aborted を返す(すでに止まっていても読み始めない)", async () => {
+  const ctl = new AbortController();
+  const live = followSetup((signal) => sseResponse([ev({ event: "message.delta", delta: "あ" })], { hold: true, signal }));
+  const p = live.follow("run_1", ctl.signal);
+  await new Promise((r) => setTimeout(r, 20));
+  ctl.abort();
+  assert.deepEqual(await p, { ok: false, reason: "aborted" });
+  assert.equal(live.events.length, 1);
+
+  const pre = new AbortController();
+  pre.abort();
+  const late = followSetup((signal) => sseResponse([], { hold: true, signal }));
+  assert.deepEqual(await late.follow("run_1", pre.signal), { ok: false, reason: "aborted" });
 });

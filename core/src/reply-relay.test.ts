@@ -5,6 +5,7 @@ import type { ChatEvent } from "./chat-stream.ts";
 import type { FollowResult, HermesRunEvent } from "./hermes-client.ts";
 import { createReplyRelay } from "./reply-relay.ts";
 import type { ReplyOutcome } from "./reply-relay.ts";
+import { fakeClock } from "../test/fake-clock.ts";
 
 const turn = (text = "a"): ChatTurn => ({ sessionId: "s", message: { parts: [{ type: "text", text }] } });
 const started = (id = "r1") => ({ ok: true as const, runId: id });
@@ -124,4 +125,68 @@ test("1つの中継が例外で失敗しても、次の返事は中継される"
   await relay.enqueue(turn(), started("r2"));
   assert.deepEqual(ended, ["lost", "completed"]);
   assert.deepEqual(out, [{ type: "speech.failed" }, { type: "speech.final" }]);
+});
+
+// ---- 安全網: 返事が時間内に終わらないとき ----
+// 止められるまで待ち続ける偽の follow(本物と同じく、signal で止まる)
+function hangingFollow(onEventRef: { current?: (e: HermesRunEvent) => void } = {}) {
+  return (_id: string, onEvent: (e: HermesRunEvent) => void, signal?: AbortSignal): Promise<FollowResult> => {
+    onEventRef.current = onEvent;
+    return new Promise((resolve) => signal?.addEventListener("abort", () => resolve({ ok: false, reason: "aborted" })));
+  };
+}
+
+test("時間内に終わらない返事は、失敗(timeout)として終える。画面へは speech.failed が1回、終わりの通知も1回", async () => {
+  const clock = fakeClock();
+  const out: ChatEvent[] = [];
+  const ended: ReplyOutcome[] = [];
+  const ref: { current?: (e: HermesRunEvent) => void } = {};
+  const relay = createReplyRelay({ follow: hangingFollow(ref), publish: (e) => out.push(e), onReplyEnded: (_t, o) => ended.push(o), timeoutMs: 600_000, timers: clock.once });
+  const job = relay.enqueue(turn(), started());
+  await new Promise((r) => setTimeout(r, 5));
+  ref.current!(delta("途中まで"));
+  clock.advance(599_999);
+  assert.deepEqual(ended, []); // まだ打ち切らない
+  clock.advance(1);
+  await job;
+  assert.deepEqual(ended, ["timeout"]);
+  assert.deepEqual(out, [{ type: "speech.delta", text: "途中まで" }, { type: "speech.failed" }]);
+  ref.current!(delta("遅れて届いた")); // 打ち切りのあとに来たものは捨てる
+  ref.current!({ event: "run.completed" });
+  assert.equal(out.length, 2);
+  assert.equal(clock.count(), 0);
+});
+
+test("時間内に終われば、タイマーは片付く(打ち切りは起きない)。始められなかった返事には、タイマーを置かない", async () => {
+  const clock = fakeClock();
+  const ended: ReplyOutcome[] = [];
+  const relay = createReplyRelay({
+    follow: async (_id, onEvent) => { onEvent({ event: "run.completed" }); return { ok: true }; },
+    publish: () => {}, onReplyEnded: (_t, o) => ended.push(o), timeoutMs: 1000, timers: clock.once,
+  });
+  await relay.enqueue(turn(), started());
+  assert.equal(clock.count(), 0);
+  clock.advance(5000);
+  await relay.enqueue(turn(), { ok: false, reason: "auth" });
+  assert.equal(clock.count(), 0);
+  assert.deepEqual(ended, ["completed", "not-started"]);
+});
+
+test("打ち切りは返事ごとに数える。順番待ちの間は数えず、1つ目が終わってから2つ目の分を数え始める", async () => {
+  const clock = fakeClock();
+  const ended: ReplyOutcome[] = [];
+  const relay = createReplyRelay({ follow: hangingFollow(), publish: () => {}, onReplyEnded: (_t, o) => ended.push(o), timeoutMs: 1000, timers: clock.once });
+  const first = relay.enqueue(turn(), started("r1"));
+  const second = relay.enqueue(turn(), started("r2"));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(clock.count(), 1); // 数えているのは1つ目だけ
+  clock.advance(1000);
+  await first;
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(clock.count(), 1); // 2つ目の分が、ここから
+  clock.advance(999);
+  assert.deepEqual(ended, ["timeout"]);
+  clock.advance(1);
+  await second;
+  assert.deepEqual(ended, ["timeout", "timeout"]);
 });

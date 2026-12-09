@@ -13,7 +13,7 @@ export const IDLE_TIMEOUT_MS = 30_000; // 返事の流れで、何も(生存確�
 export type HermesRunEvent = { event: string; [field: string]: unknown };
 export type FollowResult =
   | { ok: true } // 流れが最後まで読めて、Hermes 側から閉じた(終わりの印が来たかは、受け取り側が見る)
-  | { ok: false; reason: "network" | "rejected" | "idle-timeout"; status?: number };
+  | { ok: false; reason: "network" | "rejected" | "idle-timeout" | "aborted"; status?: number };
 
 export type RunStartFailure = "auth" | "rejected" | "unavailable" | "network" | "bad-response";
 export type StartRunResult =
@@ -79,9 +79,13 @@ export function createHermesClient(deps: {
 
   // 返事の流れを読む。届いた1件ごとに onEvent を呼ぶ。読めないもの(壊れた JSON など)は読み飛ばす。
   // この関数は投げない。流れが閉じたとき、または失敗したときに、結果を返す。
-  async function followRun(runId: string, onEvent: (e: HermesRunEvent) => void): Promise<FollowResult> {
+  // signal: 呼ぶ側から読むのをやめさせる口(返事が長すぎるときの打ち切り用)。止めると reason: "aborted"。
+  async function followRun(runId: string, onEvent: (e: HermesRunEvent) => void, signal?: AbortSignal): Promise<FollowResult> {
     const controller = new AbortController();
     let idle = false;
+    const onOuterAbort = () => controller.abort();
+    if (signal?.aborted) controller.abort();
+    else signal?.addEventListener("abort", onOuterAbort, { once: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       clearTimeout(timer);
@@ -118,11 +122,12 @@ export function createHermesClient(deps: {
         await reader.cancel().catch(() => {});
       }
     } catch {
-      const reason = idle ? "idle-timeout" : "network";
+      const reason = idle ? "idle-timeout" : signal?.aborted ? "aborted" : "network";
       log(`hermes: 返事の流れが途切れました(${reason})`);
       return { ok: false, reason };
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onOuterAbort);
     }
   }
 

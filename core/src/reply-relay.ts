@@ -1,15 +1,22 @@
 // 返事の中継。Hermes の run の流れを読み、お嬢様の言葉を /chat/stream へ流す。
 // 中継の規則: message.delta → speech.delta / run.completed → speech.final / 失敗・中止・中断 → speech.failed。
 // ツールのイベント・message.interim・知らないものは読み飛ばす(ツールの動きは /hook から取る)。
-// 言葉はここでは保存しない(流すだけ)。エンジンへの reply.ended は、onReplyEnded を使って 3-6 でつなぐ。
+// 言葉はここでは保存しない(流すだけ)。
+// 返事が長く終わらないときの安全網: 中継を始めてから timeoutMs たっても終わらなければ、失敗として終わらせる(timeout)。
+// 返事の終わりは、どんな終わり方でも、1つの返事につき onReplyEnded がちょうど1回呼ばれる。
 import type { ChatTurn } from "./chat-flow.ts";
+import type { Timers } from "./driver.ts";
 import type { ChatEvent } from "./chat-stream.ts";
 import type { FollowResult, HermesRunEvent, StartRunResult } from "./hermes-client.ts";
 
-// 返事の終わり方。lost: 終わりの印が来ないまま、流れが切れた。not-started: run を始められなかった。
-export type ReplyOutcome = "completed" | "failed" | "cancelled" | "interrupted" | "lost" | "not-started";
+export const REPLY_TIMEOUT_MS = 10 * 60_000; // 1回の返事の長さの上限(安全網)
 
-const TERMINAL: Record<string, Exclude<ReplyOutcome, "lost" | "not-started">> = {
+const REAL_ONCE: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as NodeJS.Timeout) };
+
+// 返事の終わり方。lost: 終わりの印が来ないまま、流れが切れた。not-started: run を始められなかった。timeout: 時間内に終わらなかった。
+export type ReplyOutcome = "completed" | "failed" | "cancelled" | "interrupted" | "lost" | "not-started" | "timeout";
+
+const TERMINAL: Record<string, "completed" | "failed" | "cancelled" | "interrupted"> = {
   "run.completed": "completed",
   "run.failed": "failed",
   "run.cancelled": "cancelled",
@@ -17,12 +24,16 @@ const TERMINAL: Record<string, Exclude<ReplyOutcome, "lost" | "not-started">> = 
 };
 
 export function createReplyRelay(deps: {
-  follow: (runId: string, onEvent: (e: HermesRunEvent) => void) => Promise<FollowResult>;
+  follow: (runId: string, onEvent: (e: HermesRunEvent) => void, signal?: AbortSignal) => Promise<FollowResult>;
   publish: (event: ChatEvent) => void;
   onReplyEnded?: (turn: ChatTurn, outcome: ReplyOutcome) => void;
+  timeoutMs?: number;
+  timers?: Timers; // 打ち切りのタイマー(試験で差し替える)
   log?: (m: string) => void;
 }) {
   const log = deps.log ?? (() => {});
+  const timeoutMs = deps.timeoutMs ?? REPLY_TIMEOUT_MS;
+  const timers = deps.timers ?? REAL_ONCE;
   let chain: Promise<void> = Promise.resolve(); // 返事は1つずつ順に中継する(2つの返事の言葉を混ぜないため)
 
   async function relayOne(turn: ChatTurn, start: StartRunResult): Promise<ReplyOutcome> {
@@ -32,28 +43,40 @@ export function createReplyRelay(deps: {
     }
     let sawDelta = false;
     let outcome: ReplyOutcome | null = null;
-    await deps.follow(start.runId, (e) => {
-      if (outcome !== null) return; // 終わりのあとに来たものは捨てる
-      if (e.event === "message.delta") {
-        if (typeof e.delta === "string" && e.delta !== "") {
-          sawDelta = true;
-          deps.publish({ type: "speech.delta", text: e.delta });
+    const abort = new AbortController();
+    const timer = timers.set(() => {
+      if (outcome !== null) return;
+      outcome = "timeout";
+      log("reply-relay: 返事が時間内に終わらないため、失敗として終えます");
+      deps.publish({ type: "speech.failed" });
+      abort.abort();
+    }, timeoutMs);
+    try {
+      await deps.follow(start.runId, (e) => {
+        if (outcome !== null) return; // 終わりのあと(打ち切りのあとも)に来たものは捨てる
+        if (e.event === "message.delta") {
+          if (typeof e.delta === "string" && e.delta !== "") {
+            sawDelta = true;
+            deps.publish({ type: "speech.delta", text: e.delta });
+          }
+          return;
         }
-        return;
-      }
-      const terminal = TERMINAL[e.event];
-      if (terminal === undefined) return; // ツールのイベント、message.interim、知らないもの
-      outcome = terminal;
-      if (terminal === "completed") {
-        // 少しずつ届かなかった返事(まとめて返すモデル)は、最終の全文を言葉として1回出す
-        if (!sawDelta && typeof e.output === "string" && e.output.trim() !== "") {
-          deps.publish({ type: "speech.delta", text: e.output });
+        const terminal = TERMINAL[e.event];
+        if (terminal === undefined) return; // ツールのイベント、message.interim、知らないもの
+        outcome = terminal;
+        if (terminal === "completed") {
+          // 少しずつ届かなかった返事(まとめて返すモデル)は、最終の全文を言葉として1回出す
+          if (!sawDelta && typeof e.output === "string" && e.output.trim() !== "") {
+            deps.publish({ type: "speech.delta", text: e.output });
+          }
+          deps.publish({ type: "speech.final" });
+        } else {
+          deps.publish({ type: "speech.failed" });
         }
-        deps.publish({ type: "speech.final" });
-      } else {
-        deps.publish({ type: "speech.failed" });
-      }
-    });
+      }, abort.signal);
+    } finally {
+      timers.clear(timer);
+    }
     if (outcome === null) {
       deps.publish({ type: "speech.failed" }); // 3-7 で、続きから取り直すようにする
       return "lost";
