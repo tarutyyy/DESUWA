@@ -54,7 +54,7 @@ section[data-dozing="true"] .chips { opacity: 0.4; filter: grayscale(1); } /* �
 .count[data-over="true"] { color: #c0392b; font-weight: bold; }
 
 /* 舞台(仮の絵)。位置と大きさは、Stage が style で渡す(動作とは別の値)。 */
-.stage { position: relative; height: 200px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
+.stage { position: relative; height: var(--stage-h, 200px); overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
 .stage-character { position: absolute; width: 150px; transform-origin: 50% 100%; transition: left .8s ease, top .8s ease; }
 .character { display: block; width: 100%; overflow: visible; }
 .character .body { transform-origin: 100px 180px; animation: breathe 3.6s ease-in-out infinite; }
@@ -65,3 +65,12 @@ section[data-dozing="true"] .chips { opacity: 0.4; filter: grayscale(1); } /* �
 @keyframes shake { 0%, 100% { transform: translate(-1.5px, 0); } 50% { transform: translate(1.5px, -1.5px); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 @media (prefers-reduced-motion: reduce) { .character .body, .character .blink { animation: none; } }
+
+/* 開発用の、舞台の確認(/#stage) */
+.dbg { overflow-y: auto; }
+.dbg-stage { --stage-h: 300px; }
+.dbg fieldset { border: 1px solid var(--border); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dbg label { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.dbg-row { width: 100%; }
+.dbg-row input { flex: 1; }
+.dbg pre { margin: 0; font-size: 0.8125rem; color: var(--muted); }

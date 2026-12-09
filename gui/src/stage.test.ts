@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_PLACEMENT, FACE_BY_EXPRESSION, LOOK_BY_ACTIVITY, placementStyle, valuesFor } from "./stage.ts";
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
+import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, stateOf } from "./stageDebug.ts";
 import type { EngineState } from "./types.ts";
 
 test("表は、コアの動作と表情を過不足なく持つ(型の検査に加えて、実行時にも)", () => {
@@ -48,4 +49,16 @@ test("状態が無い・知らない値でも、壊さず、正面を向いた�
 test("置き場所は、動作と無関係に、舞台の割合から位置を出す", () => {
   assert.deepEqual(placementStyle(DEFAULT_PLACEMENT), { left: "50%", top: "66%", transform: "translate(-50%, -100%) scale(1)" });
   assert.deepEqual(placementStyle({ x: 0.25, y: 0.5, scale: 0.4 }), { left: "25%", top: "50%", transform: "translate(-50%, -100%) scale(0.4)" });
+});
+
+test("手動の切り替え画面: #stage のときだけ出す", () => {
+  assert.equal(isStageDebug("#stage"), true);
+  for (const h of ["", "#", "#stage2", "#chat"]) assert.equal(isStageDebug(h), false, h);
+});
+
+test("手動の切り替え画面: 動作からモードを決め(コアの対応と同じ)、組み合わせは 動作 × 表情", () => {
+  assert.deepEqual(Object.keys(MODE_OF_ACTIVITY).sort(), [...ACTIVITIES].sort());
+  assert.deepEqual(stateOf("speaking", "joy"), { mode: "talk", activity: "speaking", expression: "joy" });
+  assert.equal(stateOf("research", "trouble").mode, "work");
+  assert.equal(COMBINATION_COUNT, ACTIVITIES.length * EXPRESSIONS.length);
 });
