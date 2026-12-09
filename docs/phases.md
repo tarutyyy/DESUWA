@@ -344,7 +344,11 @@
 5. **5-6**: Hermes のイメージを、版とダイジェスト(`sha256:0baca7f8…`)で固定。Hermes に `/health` のヘルスチェック。メモリ上限は、Hermes 1536MB、コア 256MB(待機時の実測は約 350MB と 40MB。値は仮で、動かしながら調整)。設定ファイルは、開発環境と同じコピー方式にした。ミニ PC で、再起動を2回続けても、エラーなしで healthy に戻ることを確認した。**前の貼り付け方式で一度起動した記録が残っていると、直したあとも落ち続けた**。そのときは、DESUWA 用のボリュームを作り直して解決した(新しい環境では起きない)。
 6. **5-7**: 箱の中のゲートウェイを `kill -9` すると、約 13 秒で復帰(再起動回数 0)。`docker restart` は約 20 秒で、両方 healthy。**ミニ PC を再起動すると、人の操作なしで、DESUWA の2つの箱と、`mary` の Hermes・web も立ち上がった**。Docker と Tailscale も自動で `active`。コアのプロセスの強制終了は、箱の最初のプロセスなので、中からは止められず、試していない。
 7. **5-5 実モデル(2026-12-09)**: 箱の中で `hermes auth add openai-codex --type oauth --no-browser` を実行し、別の端末でコードを入力してログイン。鍵は箱の保存場所(`auth.json`、権限 600)にだけ残り、ホストの `~/.hermes/auth.json` には触れていない。選べるモデルは13個(`gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.1-*`、`gpt-6-*`、`gpt-5.6-luna` など)。**使うのは `gpt-6-sol`、考える深さ(`agent.reasoning_effort`)は `low`**(あなたの指定。`deploy/hermes/config.yaml`)。ミニ PC で、コア経由で話しかけて確認した: 名前を聞くと「決めていない」と答え、お嬢様言葉で、別れの挨拶には短く返した。箱を作り直しても、ログインは残った。**使用量の消費の速さは、まだ見ていない**(動かしながら見る)。モデルの系統(`sol`/`astra`/`terra`/`luna`)の違いは、資料から読み取れていない。
-8. **まだ**: 5-8(Tailscale)、5-9(通し確認。本物のモデルで場面 2、3)。
+8. **5-8 Tailscale(2026-12-09)**: ミニ PC で `sudo tailscale serve --bg --http=80 http://127.0.0.1:8080`。**`http://m720q.tail9310d1.ts.net/`** で、tailnet の中だけに出る(`funnel` は使わない。HTTPS にはしていない。tailnet の通信は Tailscale が暗号化するため。HTTPS にするなら、管理画面で証明書を有効にして、`--https=443` に変える)。ThinkPad から、画面・状態の流れ・本物のモデルとの会話を確認した。**iPhone のブラウザでも、画面が開き、会話できた**(あなたが確認)。
+   - **詰まった点: Tailscale の ACL**。あなたの tailnet は、IP 単位の `grants` で絞ってあり(ThinkPad → ミニ PC は `tcp:22` だけ)、ポート 80 は「no rules matched」で捨てられていた(ミニ PC の `journalctl -u tailscaled` に出る)。**`ufw` が原因ではなかった**。JSON エディタで、ThinkPad と iPhone からミニ PC の `tcp:80` だけを許す `grants` を足し、`tests`(ThinkPad は 22 と 80 が通り 8080 は不可、iPhone は 80 が通り 22 は不可)も入れた。新しい端末を使うときは、`grants` に IP を足す。
+   - **外へ見える範囲**: tailnet の許可した端末からの 80 だけ。ミニ PC の 8080 への直接の接続と、家の LAN からの 80 は届かない(確認済み)。
+   - **`ufw` のルール**(`allow in on tailscale0 to any port 80`)は、今回の原因ではなかったが、入れたままにしてある。要らなければ、あとで消してよい(`sudo ufw delete allow in on tailscale0 to any port 80 proto tcp`)。7-5(安全の見直し)で、要るかどうかを見る。
+9. **まだ**: 5-9(通し確認。ミニ PC を再起動して、スマホから見られる。本物のモデルで場面 2、3 を、画面から通す)。
 
 ### 判断が要る項目
 1. **使うモデル名**(5-5): `openai-codex` で選べるモデルのうち、どれを使うか。着手するときに、選べる一覧を見て決める。
