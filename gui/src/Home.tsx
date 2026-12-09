@@ -61,6 +61,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
       <div className="say" data-visible={visible && line !== ""} role="status">
         <span className="say-text">{line}</span>
       </div>
+      <div className="console" aria-label="コンソール" />
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}
         <form className="inputbar" onSubmit={(e) => void submit(e)}>
