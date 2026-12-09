@@ -1,9 +1,17 @@
 // 画面(ビルドした静的ファイル)を配る。コアの窓口のどれでもない GET/HEAD だけが、ここへ来る。
 // 守ること: 配る元のフォルダの外へは、決して出ない(`..`・エンコードされた `..`・NUL・バックスラッシュ・外へ向くシンボリックリンクを断る)。
 import { createReadStream } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
+
+const gzipAsync = promisify(gzip);
+// 圧縮して配る種類(文字のもの)。画像・フォント・.riv などは、すでに詰まっているので、そのまま配る。
+const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".map", ".txt", ".svg", ".wasm"]);
+const MIN_COMPRESS = 1024; // これより小さいものは、圧縮しても得が少ない
+// HTTP(暗号化なし)のブラウザは br を使わないので、gzip だけ対応する。
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -41,7 +49,27 @@ export function safeSegments(rawUrl: string): string[] | null {
   return parts;
 }
 
+// Accept-Encoding に gzip が含まれ、q=0 で断られていないか
+export function acceptsGzip(header: string | undefined): boolean {
+  if (!header) return false;
+  return header.split(",").some((part) => {
+    const [name, ...params] = part.trim().toLowerCase().split(";");
+    if (name!.trim() !== "gzip") return false;
+    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+    return q === undefined || Number(q.slice(2)) > 0;
+  });
+}
+
 export function createStaticFiles(opts: { dir: string }) {
+  // 圧縮した結果を覚える(ファイルが変わったら、大きさと更新時刻が変わるので、作り直す)。配るファイルは少ない。
+  const gzCache = new Map<string, { mtimeMs: number; size: number; buf: Buffer }>();
+  async function gzipped(file: string, st: { mtimeMs: number; size: number }): Promise<Buffer> {
+    const hit = gzCache.get(file);
+    if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.buf;
+    const buf = await gzipAsync(await readFile(file), { level: 9 });
+    gzCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, buf });
+    return buf;
+  }
   async function root(): Promise<string | null> {
     try {
       return await realpath(opts.dir); // 毎回調べ直す(あとからフォルダができても、配れる)
@@ -74,15 +102,21 @@ export function createStaticFiles(opts: { dir: string }) {
     // 拡張子のない、見つからない URL は、画面(index.html)を返す。拡張子のあるものは、本当に無いので 404。
     if (file === null && (parts.length === 0 || extname(parts[parts.length - 1]!) === "")) file = await resolveFile(base, ["index.html"]);
     if (file === null) { notFound(res); return; }
-    const size = (await stat(file)).size;
+    const st = await stat(file);
+    const ext = extname(file).toLowerCase();
     const isAsset = file.startsWith(join(base, "assets") + sep);
+    const compress = COMPRESSIBLE.has(ext) && st.size >= MIN_COMPRESS;
+    const body = compress && acceptsGzip(req.headers["accept-encoding"]) ? await gzipped(file, st) : null;
     res.writeHead(200, {
-      "content-type": MIME[extname(file).toLowerCase()] ?? "application/octet-stream",
-      "content-length": String(size),
+      "content-type": MIME[ext] ?? "application/octet-stream",
+      "content-length": String(body ? body.length : st.size),
       "cache-control": isAsset ? IMMUTABLE : NO_CACHE,
       "x-content-type-options": "nosniff",
+      ...(compress ? { vary: "Accept-Encoding" } : {}),
+      ...(body ? { "content-encoding": "gzip" } : {}),
     });
     if (req.method === "HEAD") { res.end(); return; }
+    if (body) { res.end(body); return; }
     const stream = createReadStream(file);
     stream.on("error", () => res.destroy());
     res.on("close", () => stream.destroy());

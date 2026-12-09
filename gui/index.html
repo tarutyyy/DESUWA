@@ -3,10 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1d29" />
     <title>DESUWA</title>
+    <!-- 画面の部品(JS)が届いて動くまでの間に出す見た目。ここに直接書くので、ほかのファイルを待たずに出る。色は styles.css の .app と同じ。 -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #1b1d29; }
+      .boot { display: flex; height: 100%; align-items: center; justify-content: center; color: rgba(255, 255, 255, .7); font: 0.9375rem system-ui, sans-serif; letter-spacing: .05em; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status">お嬢様をお呼びしていますわ…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

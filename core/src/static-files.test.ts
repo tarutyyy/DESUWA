@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createStaticFiles, safeSegments } from "./static-files.ts";
+import { gunzipSync } from "node:zlib";
+import { acceptsGzip, createStaticFiles, safeSegments } from "./static-files.ts";
 import { createApp } from "./app.ts";
 import { DEFAULT_CONFIG } from "./engine/config.ts";
 
@@ -31,6 +32,25 @@ function raw(method: string, path: string): Promise<{ status: number; headers: R
   });
 }
 
+// 追加の見出しを付けて送り、本文を生のバイトで受ける
+function rawWithHeaders(path: string, extra: Record<string, string>, method = "GET"): Promise<{ status: number; headers: Record<string, string>; bodyBuf: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const port = Number(new URL(base).port);
+    const s = connect(port, "127.0.0.1", () => s.write(`${method} ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${Object.entries(extra).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`));
+    const chunks: Buffer[] = [];
+    s.on("data", (d: Buffer) => chunks.push(d));
+    s.on("end", () => {
+      const all = Buffer.concat(chunks);
+      const i = all.indexOf("\r\n\r\n");
+      const lines = all.subarray(0, i).toString().split("\r\n");
+      const headers: Record<string, string> = {};
+      for (const l of lines.slice(1)) { const j = l.indexOf(":"); headers[l.slice(0, j).toLowerCase()] = l.slice(j + 1).trim(); }
+      resolve({ status: Number(lines[0]!.split(" ")[1]), headers, bodyBuf: all.subarray(i + 4) });
+    });
+    s.on("error", reject);
+  });
+}
+
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "static-"));
   dir = join(tmp, "dist");
@@ -38,6 +58,8 @@ before(async () => {
   writeFileSync(join(dir, "index.html"), "<h1>INDEX</h1>");
   writeFileSync(join(dir, "assets", "app-abc.js"), "console.log(1)");
   writeFileSync(join(dir, "assets", "app-abc.css"), "a{}");
+  writeFileSync(join(dir, "assets", "big-abc.js"), "console.log(\"hello\");\n".repeat(500));
+  writeFileSync(join(dir, "assets", "pic-abc.png"), Buffer.alloc(4000, 7));
   writeFileSync(join(dir, "favicon.svg"), "<svg/>");
   writeFileSync(join(dir, "data.bin"), "x");
   writeFileSync(join(dir, ".secret"), "hidden");
@@ -149,4 +171,51 @@ test("【コアに組み込み】窓口が先: /health・/chat/limits は今ま�
       assert.equal((await fetch(`${u}/chat`, { method: "GET" })).status, 405); // 窓口の応答のまま(画面にならない)
     } finally { await app.stop(); }
   }
+});
+
+test("gzip: 対応していて、文字のもので、1KB 以上なら圧縮する。中身は元に戻り、Vary が付く", async () => {
+  const plain = "console.log(\"hello\");\n".repeat(500);
+  const r = await fetch(`${base}/assets/big-abc.js`, { headers: { "accept-encoding": "gzip" } }); // fetch は自動で展開する
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), plain);
+  const h = await rawWithHeaders("/assets/big-abc.js", { "Accept-Encoding": "gzip, deflate, br" });
+  assert.equal(h.headers["content-encoding"], "gzip");
+  assert.equal(h.headers["vary"], "Accept-Encoding");
+  assert.ok(Number(h.headers["content-length"]) < plain.length / 5);
+  assert.equal(h.headers["cache-control"], "public, max-age=31536000, immutable");
+  assert.equal(gunzipSync(h.bodyBuf).toString(), plain);
+  assert.equal(h.bodyBuf.length, Number(h.headers["content-length"]));
+});
+
+test("gzip: 対応していない・断られている・小さい・画像のときは、そのまま(Vary は文字のものにだけ付く)", async () => {
+  const none = await rawWithHeaders("/assets/big-abc.js", {});
+  assert.equal(none.headers["content-encoding"], undefined);
+  assert.equal(none.headers["vary"], "Accept-Encoding");
+  assert.equal(none.bodyBuf.length, "console.log(\"hello\");\n".repeat(500).length);
+  const refused = await rawWithHeaders("/assets/big-abc.js", { "Accept-Encoding": "gzip;q=0" });
+  assert.equal(refused.headers["content-encoding"], undefined);
+  const small = await rawWithHeaders("/assets/app-abc.js", { "Accept-Encoding": "gzip" });
+  assert.equal(small.headers["content-encoding"], undefined);
+  const png = await rawWithHeaders("/assets/pic-abc.png", { "Accept-Encoding": "gzip" });
+  assert.equal(png.headers["content-encoding"], undefined);
+  assert.equal(png.headers["vary"], undefined);
+});
+
+test("gzip: HEAD は本文なしで、圧縮後の大きさを返す", async () => {
+  const get = await rawWithHeaders("/assets/big-abc.js", { "Accept-Encoding": "gzip" });
+  const head = await rawWithHeaders("/assets/big-abc.js", { "Accept-Encoding": "gzip" }, "HEAD");
+  assert.equal(head.headers["content-encoding"], "gzip");
+  assert.equal(head.headers["content-length"], get.headers["content-length"]);
+  assert.equal(head.bodyBuf.length, 0);
+});
+
+test("acceptsGzip: gzip の有無と q 値", () => {
+  assert.equal(acceptsGzip(undefined), false);
+  assert.equal(acceptsGzip(""), false);
+  assert.equal(acceptsGzip("br"), false);
+  assert.equal(acceptsGzip("gzip"), true);
+  assert.equal(acceptsGzip("gzip, deflate, br"), true);
+  assert.equal(acceptsGzip("GZIP;q=0.5"), true);
+  assert.equal(acceptsGzip("gzip;q=0"), false);
+  assert.equal(acceptsGzip("identity, gzip ; q=0"), false);
 });
