@@ -66,21 +66,24 @@ html, body { overscroll-behavior: none; }
 .screen-btn:focus-visible, .send:focus-visible, .home-touch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ホーム画面: 背景は屋敷の部屋。上の切り欠き・下のホームバーの内側にだけ、ボタンなどを置く */
-.home { color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-.room { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 部屋・お嬢様・吹き出しは、キーボードが出ても縮めない(--full-h は、キーボードが無いときの高さ)。底をそろえて、上へずらす。 */
+.home { --scene-h: var(--full-h, 100%); color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.room { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--scene-h); }
 .pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
 @keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 .home-top { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .chip-link { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 12px; font-size: 0.8125rem; }
 .chip-link[data-dozing="true"] { color: #ffe7b0; }
-.home-stage { position: absolute; inset: 0; }
-.home-touch { position: absolute; left: 50%; top: 77%; width: 280px; height: 280px; transform: translate(-50%, -100%); border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home-stage { position: absolute; left: 0; right: 0; bottom: 0; height: var(--scene-h); }
+.home-touch { position: absolute; left: 50%; top: calc(100% - var(--scene-h) + var(--scene-h) * .77); width: 280px; height: 280px; transform: translate(-50%, -100%); border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .zzz { position: absolute; left: calc(50% + 40px); top: 50%; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, .85); animation: zzz 2.4s ease-in-out infinite; pointer-events: none; }
 @keyframes zzz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -22px); opacity: 0; } }
-.say { position: absolute; left: 28px; right: 28px; top: 27%; background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 14px 18px; font-size: 0.9375rem; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.say { position: absolute; left: 28px; right: 28px; top: calc(100% - var(--scene-h) + var(--scene-h) * .27); background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 14px 18px; font-size: 0.9375rem; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .say[data-visible="true"] { opacity: 1; transform: none; }
 .say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
 .say-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* キーボードが出ている間: ホームバーの余白は要らない。入力欄をキーボードのすぐ上に付け、部屋の床の色で下地を敷く(キーボードとなじませる)。 */
+:root[data-kb] .dock { padding-bottom: 8px; background: linear-gradient(to bottom, rgba(36, 26, 27, 0), rgba(36, 26, 27, .94) 45%); }
 .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; flex-direction: column; gap: 8px; }
 .dock-notice { margin: 0; color: #ffd0d0; font-size: 0.8125rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .inputbar { display: flex; gap: 8px; flex: 1; min-width: 0; }
