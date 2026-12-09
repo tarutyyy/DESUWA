@@ -18,7 +18,7 @@ services:
     entrypoint:
       - sh
       - -c
-      - cp /seed/config.yaml /opt/data/config.yaml && chown 1000:1000 /opt/data/config.yaml && exec /opt/hermes/docker/entrypoint-dispatch.sh "$$@"
+      - cp /seed/config.yaml /opt/data/config.yaml && cp /seed/SOUL.md /opt/data/SOUL.md && chown 1000:1000 /opt/data/config.yaml /opt/data/SOUL.md && exec /opt/hermes/docker/entrypoint-dispatch.sh "$$@"
       - hermes-entry
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://127.0.0.1:8642/health"]
@@ -35,6 +35,7 @@ services:
     volumes:
       - hermes-data:/opt/data
       - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/seed/config.yaml:ro
+      - ./deploy/hermes/SOUL.md:/seed/SOUL.md:ro   # 人格設定。起動のたびにコピーする
     depends_on:
       core:
         condition: service_healthy   # 通知の受け口を先に立てる
