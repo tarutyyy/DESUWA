@@ -183,7 +183,7 @@ test("途中からつないだ画面は、すぐ現在の状態を受け取る�
     const late = await openStream(base); // 作業中にあとからつなぐ
     await late.waitFor(1);
     assert.equal(late.states[0]!.mode, "work");
-    assert.deepEqual(late.states[0], app.driver.current());
+    assert.deepEqual(late.states[0], { ...app.driver.current(), link: "ok" }); // 状態に、つながりの調子(link)が付く
     await b.waitFor(2);
     assert.deepEqual(a.states, b.states);
     await Promise.all([a.close(), b.close(), late.close()]);

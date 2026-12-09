@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { watchDoze } from "./doze.ts";
+import { isDozing, watchDoze } from "./doze.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,4 +28,12 @@ test("つながっている・接続中は、すぐ起きる(居眠りでない)
     watchDoze(s, (d) => log.push(d), 30);
     assert.deepEqual(log, [false], s);
   }
+});
+
+test("isDozing: 回線の居眠り、または link が degraded のとき居眠り。どちらでもなければ起きている", () => {
+  assert.equal(isDozing(false, "ok"), false);
+  assert.equal(isDozing(false, undefined), false);
+  assert.equal(isDozing(true, "ok"), true);
+  assert.equal(isDozing(false, "degraded"), true);
+  assert.equal(isDozing(true, "degraded"), true);
 });

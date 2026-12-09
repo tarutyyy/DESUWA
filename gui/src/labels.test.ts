@@ -23,9 +23,15 @@ test("labelOf: constructor や __proto__ のような名前が来ても、表の
 });
 
 test("parseState: 3つとも文字なら受け取る(知らない値でも)。壊れたデータ・欠け・文字でない値は null", () => {
-  assert.deepEqual(parseState('{"mode":"idle","activity":"tea","expression":"neutral"}'), { mode: "idle", activity: "tea", expression: "neutral" });
-  assert.deepEqual(parseState('{"mode":"x","activity":"y","expression":"z","extra":1}'), { mode: "x", activity: "y", expression: "z" });
+  assert.deepEqual(parseState('{"mode":"idle","activity":"tea","expression":"neutral"}'), { mode: "idle", activity: "tea", expression: "neutral", link: "ok" });
+  assert.deepEqual(parseState('{"mode":"x","activity":"y","expression":"z","extra":1}'), { mode: "x", activity: "y", expression: "z", link: "ok" });
   for (const bad of ["", "{", "null", "[]", "1", "{}", '{"mode":"idle"}', '{"mode":"idle","activity":"tea","expression":1}', '{"mode":null,"activity":"a","expression":"b"}']) {
     assert.equal(parseState(bad), null, bad);
   }
+});
+
+test("parseState: link は degraded のときだけ degraded。無い・知らない値は ok(古いコアでも動く)", () => {
+  const s = (link: string) => parseState(`{"mode":"idle","activity":"tea","expression":"neutral","link":${link}}`)!.link;
+  assert.equal(s('"degraded"'), "degraded");
+  for (const v of ['"ok"', '"nanika"', "1", "null", "true"]) assert.equal(s(v), "ok", v);
 });

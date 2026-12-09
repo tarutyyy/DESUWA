@@ -1,5 +1,7 @@
 // 状態の、日本語の名前と色の系統。種類が増えたら、ここに足す(足し忘れは、型の検査で必ず落ちる)。
-import type { Activity, EngineState, Expression, Mode } from "./types.ts";
+import type { Activity, EngineState, Expression, LinkQuality, Mode } from "./types.ts";
+
+export type StateMessage = EngineState & { link: LinkQuality };
 
 export type Tone = "gray" | "blue" | "green" | "orange" | "pink" | "red";
 export type Label = { text: string; tone: Tone };
@@ -33,13 +35,15 @@ export function labelOf(table: Record<string, Label>, value: string): Label {
   return Object.hasOwn(table, value) ? table[value]! : { text: value, tone: "gray" };
 }
 
-// /state/stream のデータ(JSON の文字)を、状態にする。形が違えば null(呼ぶ側は、前の状態のままにする)。
-export function parseState(data: string): EngineState | null {
+// /state/stream のデータ(JSON の文字)を、状態(と、つながりの調子 link)にする。形が違えば null(呼ぶ側は、前の状態のままにする)。
+export function parseState(data: string): StateMessage | null {
   let v: unknown;
   try { v = JSON.parse(data); } catch { return null; }
   if (typeof v !== "object" || v === null) return null;
   const { mode, activity, expression } = v as Record<string, unknown>;
   if (typeof mode !== "string" || typeof activity !== "string" || typeof expression !== "string") return null;
   // 知らない値でも、文字であれば受け取る(コアだけ先に新しくなっても、画面は動く)
-  return { mode, activity, expression } as EngineState;
+  // link は、無い・知らない値なら ok(古いコアでも、画面は動く)。degraded のときだけ居眠りの条件になる
+  const link: LinkQuality = (v as Record<string, unknown>).link === "degraded" ? "degraded" : "ok";
+  return { mode, activity, expression, link } as StateMessage;
 }

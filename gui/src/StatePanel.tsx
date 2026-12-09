@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { DOZE_TEXT, watchDoze } from "./doze.ts";
+import { DOZE_TEXT, DOZE_TEXT_DEGRADED, isDozing, watchDoze } from "./doze.ts";
 import { ACTIVITY_LABELS, EXPRESSION_LABELS, MODE_LABELS, labelOf, parseState } from "./labels.ts";
 import type { Label } from "./labels.ts";
 import { Stage } from "./Stage.tsx";
@@ -22,10 +22,12 @@ function Chip({ title, label }: { title: string; label: Label | null }) {
 export function StatePanel({ heading }: { heading?: ReactNode }) {
   const { data, status } = useEventSource("/state/stream", "state", parseState);
   // 切れて少したってもつながらないときだけ、居眠り(エンジンの状態ではなく、回線の状態。上から重ねる)
-  const [dozing, setDozing] = useState(false);
-  useEffect(() => watchDoze(status, setDozing), [status]);
+  const [lineDozing, setLineDozing] = useState(false);
+  useEffect(() => watchDoze(status, setLineDozing), [status]);
+  // 回線の居眠りに加えて、コアが「Hermes・モデルの調子が悪い」と知らせているときも居眠り(つながっている間だけ。切れている間の link は古い)
+  const dozing = isDozing(lineDozing, status === "open" ? data?.link : undefined);
   // 切れた直後(居眠りの前)は、ちらつかないよう「接続中」と出す
-  const linkText = dozing ? DOZE_TEXT : LINK_TEXT[status === "closed" ? "connecting" : status];
+  const linkText = lineDozing ? DOZE_TEXT : dozing ? DOZE_TEXT_DEGRADED : LINK_TEXT[status === "closed" ? "connecting" : status];
   return (
     <section aria-label="お嬢様の状態" data-dozing={dozing}>
       <div className="top">

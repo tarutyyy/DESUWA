@@ -20,6 +20,8 @@ import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts"
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 import { headerOne, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
+import { createHermesHealthPoller } from "./hermes-health.ts";
+import { createLinkHealth } from "./link-health.ts";
 import { createStateStream } from "./state-stream.ts";
 import { createStaticFiles } from "./static-files.ts";
 
@@ -35,6 +37,8 @@ export type AppDeps = {
   onReplyEnded?: (turn: ChatTurn, outcome: ReplyOutcome) => void; // 返事が1つ終わるたびの通知(観察・試験用。エンジンへは app が自分で伝える)
   replyTimeoutMs?: number; // 1回の返事の長さの上限(安全網)。省略すると 10分
   replyTimers?: Timers; // その打ち切りのタイマー(試験で差し替える)
+  hermesHealth?: { intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の /health を定期に見る(居眠りの条件)。省略すると見ない(試験・開発用)
+  linkTimers?: Timers; // 返事の失敗による不調の期限のタイマー(試験で差し替える)
   guiDir?: string; // 画面(ビルドした静的ファイル)のフォルダ。省略すると、画面は配らない(404)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
@@ -70,7 +74,8 @@ export function createApp(deps: AppDeps) {
   // 状態はどこにも保存しない。作るたびに、待機中から始まる。
   const engine = createEngine({ config: deps.engineConfig, rng: deps.rng ?? Math.random, now: now() });
   const driver = createDriver({ engine, now, timers: deps.timers, log });
-  const stream = createStateStream({ driver, log });
+  const linkHealth = createLinkHealth({ timers: deps.linkTimers ?? deps.timers, log });
+  const stream = createStateStream({ driver, link: linkHealth, log });
   const hook = createHookHandler({
     secret: deps.hookSecret,
     tools: makeClassifier(deps.engineConfig.toolKinds),
@@ -96,6 +101,7 @@ export function createApp(deps: AppDeps) {
   let pendingReplies = 0;
   function replyEnded(turn: ChatTurn, outcome: ReplyOutcome) {
     pendingReplies = Math.max(0, pendingReplies - 1);
+    linkHealth.reportReply(outcome); // 失敗が続くとお嬢様は居眠りする(画面の側。link-health.ts)
     if (pendingReplies === 0) {
       try {
         driver.submit({ type: "reply.ended", ok: outcome === "completed" });
@@ -105,6 +111,10 @@ export function createApp(deps: AppDeps) {
     }
     try { deps.onReplyEnded?.(turn, outcome); } catch (e) { log(`chat: 終わりの通知で失敗: ${(e as Error).message}`); }
   }
+  // Hermes の /health を定期に見る(指定されたときだけ)。結果は、回線の調子の判断(link-health.ts)へ渡す。
+  const poller = hermes && deps.hermesHealth
+    ? createHermesHealthPoller({ baseUrl: deps.hermes!.baseUrl, fetch: deps.hermes!.fetch, timers: deps.hermesHealth.timers, intervalMs: deps.hermesHealth.intervalMs, onResult: (ok) => linkHealth.reportHealth(ok) })
+    : null;
   let startChain: Promise<unknown> = Promise.resolve();
   const deliver = hermes && relay
     ? (turn: ChatTurn) => {
@@ -190,6 +200,8 @@ export function createApp(deps: AppDeps) {
 
   // 止める: タイマーを消し、つなぎっぱなしの接続を先に閉じる(閉じないと、止まるのが遅れる)。
   function stop(): Promise<void> {
+    poller?.stop();
+    linkHealth.stop();
     relay?.stop(); // 先に、読みかけの返事の流れを閉じる(駆動役を止めたあとに、状態を動かさないため)
     driver.stop();
     stream.closeAll();
@@ -200,5 +212,5 @@ export function createApp(deps: AppDeps) {
     });
   }
 
-  return { server, driver, chatStream, stop };
+  return { server, driver, chatStream, linkHealth, stop, startHealthCheck: () => poller?.start() };
 }
