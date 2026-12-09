@@ -1,3 +1,4 @@
+import type React from "react";
 import { PlaceholderCharacter } from "./PlaceholderCharacter.tsx";
 import { DEFAULT_PLACEMENT, placementStyle, valuesFor } from "./stage.ts";
 import type { Placement } from "./stage.ts";
@@ -5,14 +6,17 @@ import type { EngineState } from "./types.ts";
 
 // 舞台。エンジンの状態と居眠りを、絵が受け取る値へ変えて、置き場所(動作とは別の値)に置く。
 // 絵の部品は character で差し替えられる(いまは仮の図形。Rive の絵ができたら、同じ値を受け取る部品を渡す)。
-export function Stage({ state, dozing, placement = DEFAULT_PLACEMENT, character: Character = PlaceholderCharacter }: {
+// variant: box = 枠つきの舞台(開発用の確認など)/ bare = 枠も背景もない(ホーム・チャット画面。背景は、画面の側が持つ)。size: 基準の大きさ(幅、ピクセル)。
+export function Stage({ state, dozing, placement = DEFAULT_PLACEMENT, character: Character = PlaceholderCharacter, variant = "box", size }: {
   state: EngineState | null;
   dozing: boolean;
   placement?: Placement;
   character?: typeof PlaceholderCharacter;
+  variant?: "box" | "bare";
+  size?: number;
 }) {
   return (
-    <div className="stage" role="img" aria-label="お嬢様">
+    <div className="stage" data-variant={variant} role="img" aria-label="お嬢様" style={size === undefined ? undefined : ({ "--char-w": `${size}px` } as React.CSSProperties)}>
       <div className="stage-character" style={placementStyle(placement)}>
         <Character values={valuesFor(state, dozing)} />
       </div>
