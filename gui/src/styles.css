@@ -68,14 +68,14 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 
 /* ホーム画面: 背景は屋敷の部屋。上の切り欠き・下のホームバーの内側にだけ、ボタンなどを置く */
 /* 部屋・お嬢様・吹き出しは、キーボードが出ても縮めない(--full-h は、キーボードが無いときの高さ)。底をそろえて、上へずらす。 */
-.home { background: #2a2d3f; --console-h: 50dvh; --scene-h: 50dvh; color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.home { background: #2a2d3f; --scene-h: 100dvh; --kb-top: 458px; --lift: 290px; color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 .room { position: absolute; left: 0; top: 0; width: 100%; height: var(--scene-h); }
 .pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
 @keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 .home-top { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .chip-link { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 12px; font-size: 0.8125rem; }
 .chip-link[data-dozing="true"] { color: #ffe7b0; }
-.home-stage { position: absolute; left: 0; right: 0; top: 0; height: var(--scene-h); }
+.home-stage { transition: transform .28s ease; position: absolute; left: 0; right: 0; top: 0; height: var(--scene-h); }
 .home-touch { position: absolute; left: 50%; top: calc(100% - var(--scene-h) + var(--scene-h) * .77); width: 280px; height: 280px; transform: translate(-50%, -100%); border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .zzz { position: absolute; left: calc(50% + 40px); top: 50%; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, .85); animation: zzz 2.4s ease-in-out infinite; pointer-events: none; }
 @keyframes zzz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -22px); opacity: 0; } }
@@ -84,10 +84,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
 .say-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* キーボードが出ている間: ホームバーの余白は要らない。入力欄をキーボードのすぐ上に付け、部屋の床の色で下地を敷く(キーボードとなじませる)。 */
-/* キーボードが出ている間は、見える範囲が部屋だけになる(コンソールは、キーボードの下に隠れる)。入力欄は、その底に付ける。 */
-/* コンソール: 部屋の下。キーボードが出ると、この上に覆いかぶさる。中身は、これから足す。 */
-.console { position: absolute; left: 0; right: 0; top: var(--scene-h); height: var(--console-h); background: #23263a; border-top: 1px solid rgba(255, 255, 255, .1); }
-.dock { position: absolute; left: 0; right: 0; bottom: var(--console-h); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); transition: bottom .28s ease; display: flex; flex-direction: column; gap: 8px; }
 .dock-notice { margin: 0; color: #ffd0d0; font-size: 0.8125rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .inputbar { display: flex; gap: 8px; flex: 1; min-width: 0; }
 .inputbar input { flex: 1; min-width: 0; background: rgba(18, 18, 28, .65); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; color: #fff; font: inherit; font-size: 1rem; padding: 10px 16px; }
@@ -109,3 +106,8 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .dots span:nth-child(3) { animation-delay: .4s; }
 @keyframes dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pend, .zzz, .dots span, .say { animation: none; transition: none; } }
+
+/* iPhone 16(393×852)に合わせる。入力欄を押すと、お嬢様と入力欄が、決まった距離だけ上へ動く(キーボードの上端は、およそ 458pt)。
+   キーボードの動きは測らない。「入力欄を押した」(focus-within)だけを合図にする。 */
+.home:focus-within .home-stage { transform: translateY(calc(var(--lift) * -1)); }
+.home:focus-within .dock { bottom: calc(100dvh - var(--kb-top) + 0px); padding-bottom: 8px; }

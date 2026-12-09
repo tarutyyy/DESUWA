@@ -13,6 +13,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
   const [text, setText] = useState("");
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // お嬢様の返事が出る・伸びる・終わるたびに、吹き出しを出して、数秒後に消す(待っている間は、出し続ける)
@@ -29,6 +30,15 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
     // key が変わったときだけ動かす(latest は、key から決まる)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // 入力欄を押した瞬間に iPhone が「隠れる」と見て画面をずらすのを防ぐ: 押した指でそのまま、ずらし無しで入力を始める。
+  useEffect(() => {
+    const el = input.current;
+    if (el === null) return;
+    const start = (e: TouchEvent) => { if (document.activeElement !== el) { e.preventDefault(); el.focus({ preventScroll: true }); } };
+    el.addEventListener("touchstart", start, { passive: false });
+    return () => el.removeEventListener("touchstart", start);
+  }, []);
 
   function tap() {
     clearTimeout(timer.current);
@@ -60,11 +70,11 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
       <div className="say" data-visible={visible && line !== ""} role="status">
         <span className="say-text">{line}</span>
       </div>
-      <div className="console" aria-label="コンソール" />
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}
         <form className="inputbar" onSubmit={(e) => void submit(e)}>
           <input
+            ref={input}
             value={text}
             placeholder="お嬢様に話しかける"
             autoComplete="off"
