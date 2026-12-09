@@ -1,5 +1,11 @@
 # Hermes の箱の設定(本番用)。箱の /opt/data/config.yaml に読み取り専用で渡す。
-# model: は運用先で決める(未決。段階5の前)。ここでは通知の設定だけ。
+# 実モデル: OpenAI(ChatGPT/Codex の契約)の OAuth ログイン。ログイン自体は、箱の中で
+# `hermes auth add openai-codex` を実行して、箱の保存場所(auth.json)に残す(このファイルには鍵を書かない)。
+model:
+  provider: openai-codex
+  default: gpt-6-sol
+agent:
+  reasoning_effort: low   # 考える深さ。常時運用で使用量の枠を節約する。あとから変えてよい
 hooks:
   outbound:
     - name: core
