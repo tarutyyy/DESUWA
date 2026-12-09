@@ -464,3 +464,35 @@ test("返事が時間内に終わらなければ、コアが失敗として終�
     assert.deepEqual(ended, ["timeout"]);
   } finally { await app.stop(); }
 });
+
+test("返事の途中で /chat/stream につなぎ直すと、最初に「ここまでの全文」が届き、続きが重なりなく届く", async () => {
+  const h = controlledHermes();
+  const { app, base, ended, clock } = await startTalk(h);
+  try {
+    const early = readChat(base, 1);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    await until(() => h.run(1) !== undefined);
+    h.run(1).push(delta("ごきげん"));
+    await (await early).until(); // 先の画面に届いた = コアが中継し終えた
+    await until(() => app.chatStream.count() === 0); // 先の画面が切れたのを確かめてから、つなぎ直す
+    const late = readChat(base, 3);
+    await until(() => app.chatStream.count() === 1);
+    h.run(1).push(delta("よう"));
+    h.run(1).push(completed("ごきげんよう")); h.run(1).close();
+    assert.deepEqual(await (await late).until(), [
+      { type: "speech.snapshot", text: "ごきげん" },
+      { type: "speech.delta", text: "よう" },
+      { type: "speech.final" },
+    ]);
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    // 返事が終わったあとにつないだ画面には、何も送り直さない
+    // (何も送らない接続は、最初のデータが来るまで fetch が戻らない。100ms 待って戻らなければ、届いていない)
+    const stop = new AbortController();
+    const arrived = fetch(`${base}/chat/stream`, { signal: stop.signal }).then(() => "届いた", () => "届かない");
+    const got = await Promise.race([arrived, new Promise((r) => setTimeout(() => r("届かない"), 100))]);
+    stop.abort();
+    assert.equal(got, "届かない");
+  } finally { await app.stop(); }
+});
