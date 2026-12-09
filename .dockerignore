@@ -1,0 +1,11 @@
+# Docker のビルドに送らないもの(リポジトリの根が context)
+.git
+.env
+.env.*
+lab
+docs
+deploy
+node_modules
+**/node_modules
+**/dist
+gui-dist

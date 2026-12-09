@@ -14,4 +14,6 @@ export const config = {
   maxChatChars: process.env.CHAT_MAX_CHARS ? Number(process.env.CHAT_MAX_CHARS) : undefined,
   // 1回の返事の長さの上限(ミリ秒)。これを超えたら、コアが失敗として終わらせる。省略なら10分。
   replyTimeoutMs: process.env.REPLY_TIMEOUT_MS ? Number(process.env.REPLY_TIMEOUT_MS) : undefined,
+  // 画面(ビルドした静的ファイル)のフォルダ。無ければ、画面は配らず、窓口だけで動く。
+  guiDir: process.env.GUI_DIR ?? "gui-dist",
 };

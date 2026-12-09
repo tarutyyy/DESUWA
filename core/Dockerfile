@@ -1,9 +1,26 @@
-# Node 24 は TypeScript を直接実行できる(変換の道具は要らない)。
-FROM node:24-slim
+# ビルドの範囲(context)は、リポジトリの根(compose.yaml の core.build を参照)。
+# 段: gui-build(画面をビルド)→ core-only(コアだけ。開発用)→ app(コア+ビルドした画面。本番。最後の段)
+
+# --- 画面のビルド。npm と node_modules は、この段だけにあり、本番の箱には入らない ---
+FROM node:24-slim AS gui-build
+WORKDIR /work/gui
+COPY gui/package.json gui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY gui/ ./
+# 型の検査(tsc)が、コアの型を読むので、コアのソースも置く
+COPY core/src /work/core/src
+RUN npm run build
+
+# --- コアだけ。Node 24 は TypeScript を直接実行できる(変換の道具は要らない) ---
+FROM node:24-slim AS core-only
 WORKDIR /app
-COPY package.json ./
-COPY src ./src
-COPY dev ./dev
-COPY config ./config
+COPY core/package.json ./
+COPY core/src ./src
+COPY core/dev ./dev
+COPY core/config ./config
 USER node
 CMD ["node", "src/main.ts"]
+
+# --- 本番: コア + ビルドした画面(GUI_DIR の既定は /app/gui-dist) ---
+FROM core-only AS app
+COPY --from=gui-build /work/gui/dist /app/gui-dist

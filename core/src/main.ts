@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createApp } from "./app.ts";
 import { config } from "./config.ts";
 import { loadConfig } from "./engine/config.ts";
@@ -7,6 +7,7 @@ const app = createApp({
   hookSecret: config.hookSecret,
   engineConfig: loadConfig(join(import.meta.dirname, "..", "config", "engine.json")),
   hermes: { baseUrl: config.hermesUrl, apiKey: config.hermesApiKey },
+  guiDir: resolve(config.guiDir),
   maxChatChars: config.maxChatChars,
   replyTimeoutMs: config.replyTimeoutMs,
   log: (m) => console.log(m),

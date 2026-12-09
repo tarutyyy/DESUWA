@@ -4,10 +4,28 @@ name: desuwa
 
 services:
   hermes:
-    # 版は固定する。更新するときは、この行を書き換えて作り直す。
-    image: nousresearch/hermes-agent:v0.23.6
+    # 版とダイジェスト(中身の指紋)の両方で固定する。同じ版の名前を付け替えられても、中身は変わらない。
+    # 更新するときは、版とダイジェストを一緒に書き換えて作り直す。
+    image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
     command: gateway run
     restart: unless-stopped
+    # 共用機なので、使いすぎてほかのプログラムを止めないよう上限を置く(待機時は約 350MB)。
+    mem_limit: 1536m
+    # 設定ファイルを /opt/data/config.yaml へ1ファイルだけ貼ると、Hermes が設定を書き換える
+    # (一時ファイルを置き換える)ときに「使用中」で失敗し、次の起動で回復できず落ち続ける。
+    # そこで、元の設定は別の場所に読み取り専用で置き、起動のたびに本物のファイルとしてコピーする。
+    # (リポジトリの deploy/hermes/config.yaml が常に正。Hermes が書き換えた内容は、起動で元に戻る)
+    entrypoint:
+      - sh
+      - -c
+      - cp /seed/config.yaml /opt/data/config.yaml && chown 1000:1000 /opt/data/config.yaml && exec /opt/hermes/docker/entrypoint-dispatch.sh "$$@"
+      - hermes-entry
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8642/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     # ホストへは公開しない(ports を書かない)。コアの箱からだけ見える。
     environment:
       API_SERVER_ENABLED: "true"
@@ -16,14 +34,17 @@ services:
       OJO_HOOK_SECRET: ${HOOK_SECRET:?.env に HOOK_SECRET を書いてください}
     volumes:
       - hermes-data:/opt/data
-      - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/opt/data/config.yaml:ro
+      - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/seed/config.yaml:ro
     depends_on:
       core:
         condition: service_healthy   # 通知の受け口を先に立てる
 
   core:
-    build: ./core
+    build:
+      context: .   # 画面のビルド(gui/)も含めるため、根から
+      dockerfile: core/Dockerfile
     restart: unless-stopped
+    mem_limit: 256m   # 待機時は約 40MB。共用機なので上限を置く
     environment:
       PORT: "8080"
       HERMES_URL: http://hermes:8642

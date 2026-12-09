@@ -19,6 +19,11 @@ services:
         condition: service_started
 
   core:
+    # 開発では、画面は gui の箱(Vite)が出すので、画面のビルドを含まない段(core-only)を使う。
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+      target: core-only
     # ソースを箱へ見せて、変更したら自動で再起動する。
     volumes:
       - ./core/src:/app/src
@@ -48,7 +53,10 @@ services:
 
   # 試験用の偽のモデル。本物のモデルを使わずに、流れだけを確かめる。
   fake-llm:
-    build: ./core
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+      target: core-only
     volumes:
       - ./core/dev:/app/dev
     command: ["node", "dev/fake-llm.ts"]

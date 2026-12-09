@@ -21,6 +21,7 @@ import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 import { headerOne, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
 import { createStateStream } from "./state-stream.ts";
+import { createStaticFiles } from "./static-files.ts";
 
 export type AppDeps = {
   hookSecret: string;
@@ -34,6 +35,7 @@ export type AppDeps = {
   onReplyEnded?: (turn: ChatTurn, outcome: ReplyOutcome) => void; // 返事が1つ終わるたびの通知(観察・試験用。エンジンへは app が自分で伝える)
   replyTimeoutMs?: number; // 1回の返事の長さの上限(安全網)。省略すると 10分
   replyTimers?: Timers; // その打ち切りのタイマー(試験で差し替える)
+  guiDir?: string; // 画面(ビルドした静的ファイル)のフォルダ。省略すると、画面は配らない(404)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
 
@@ -128,6 +130,8 @@ export function createApp(deps: AppDeps) {
   const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => chatFlow.handle(m) });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
+  const staticFiles = deps.guiDir ? createStaticFiles({ dir: deps.guiDir }) : null;
+
   const server: Server = createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
@@ -171,6 +175,10 @@ export function createApp(deps: AppDeps) {
     if (req.url === "/events") {
       const body = await readBody(req, MAX_EVENTS_BODY_BYTES);
       replyStatus(req, res, events.handle({ method: req.method, body }).status);
+      return;
+    }
+    if (staticFiles) {
+      await staticFiles(req, res);
       return;
     }
     res.writeHead(404).end();
