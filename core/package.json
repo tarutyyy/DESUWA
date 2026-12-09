@@ -9,6 +9,7 @@
     "smoke": "node src/smoke.ts",
     "watch": "node dev/watch.ts",
     "chat": "node dev/chat.ts",
+    "e2e": "node dev/scenes-e2e.ts",
     "test": "node --test src/ test/"
   }
 }

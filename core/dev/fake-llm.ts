@@ -1,5 +1,6 @@
 // 開発専用の偽のモデル(OpenAI 互換の形)。いつも同じ返事を返す。
-// 「RUNTOOL」を含む入力のときだけ、terminal ツールを1回呼ぶ(作業中の動きの試験用)。
+// 「RUNTOOL」を含む入力のときだけ、terminal ツールを1回呼ぶ(作業中の動きの試験用)。作業は、既定で3秒。
+// 「RUNTOOL=12」のように書くと、その秒数(最大 60)かかる(作業中の割り込みの試験用)。
 // 「RUNSLOW」を含む入力のときだけ、返事を4字ずつ0.5秒おきに返す(返事の途中で切れる場合の試験用)。
 // 「RUNFAIL」を含む入力のときだけ、存在しないファイルを read_file で読ませる(ツールの失敗の試験用)。
 import { createServer } from "node:http";
@@ -22,13 +23,14 @@ createServer((req, res) => {
     let msg: any;
     let fin = "stop";
     let slow = false;
+    const toolSeconds = Math.min(60, Number(/RUNTOOL=(\d+)/.exec(lastUser)?.[1] ?? 3));
     if (last.role === "tool") {
       msg = { role: "assistant", content: "作業が終わりましたわ。" };
     } else if (lastUser.includes("RUNFAIL")) {
       msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: "no-such-dir/no-such-file.txt" }) } }] };
       fin = "tool_calls";
     } else if (lastUser.includes("RUNTOOL")) {
-      msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "terminal", arguments: JSON.stringify({ command: "sleep 3; echo done" }) } }] };
+      msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "terminal", arguments: JSON.stringify({ command: `sleep ${toolSeconds}; echo done` }) } }] };
       fin = "tool_calls";
     } else if (lastUser.includes("RUNSLOW")) {
       msg = { role: "assistant", content: "ゆっくりと、ひとことずつ、お話ししますわね。ちゃんと最後まで聞いてくださいまし。" };
