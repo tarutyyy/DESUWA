@@ -1,5 +1,6 @@
 // 開発専用の偽のモデル(OpenAI 互換の形)。いつも同じ返事を返す。
 // 「RUNTOOL」を含む入力のときだけ、terminal ツールを1回呼ぶ(作業中の動きの試験用)。
+// 「RUNSLOW」を含む入力のときだけ、返事を4字ずつ0.5秒おきに返す(返事の途中で切れる場合の試験用)。
 // 「RUNFAIL」を含む入力のときだけ、存在しないファイルを read_file で読ませる(ツールの失敗の試験用)。
 import { createServer } from "node:http";
 
@@ -20,6 +21,7 @@ createServer((req, res) => {
     const lastUser = JSON.stringify([...msgs].reverse().find((m) => m.role === "user")?.content ?? "");
     let msg: any;
     let fin = "stop";
+    let slow = false;
     if (last.role === "tool") {
       msg = { role: "assistant", content: "作業が終わりましたわ。" };
     } else if (lastUser.includes("RUNFAIL")) {
@@ -28,6 +30,9 @@ createServer((req, res) => {
     } else if (lastUser.includes("RUNTOOL")) {
       msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "terminal", arguments: JSON.stringify({ command: "sleep 3; echo done" }) } }] };
       fin = "tool_calls";
+    } else if (lastUser.includes("RUNSLOW")) {
+      msg = { role: "assistant", content: "ゆっくりと、ひとことずつ、お話ししますわね。ちゃんと最後まで聞いてくださいまし。" };
+      slow = true;
     } else {
       msg = { role: "assistant", content: "ごきげんよう。モックの返事ですわ。" };
     }
@@ -43,11 +48,19 @@ createServer((req, res) => {
       const tc = msg.tool_calls[0];
       res.write(chunk({ ...base, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, ...tc }] }, finish_reason: null }] }));
     } else {
-      for (let i = 0; i < msg.content.length; i += 4) {
-        res.write(chunk({ ...base, choices: [{ index: 0, delta: { content: msg.content.slice(i, i + 4) }, finish_reason: null }] }));
-      }
+      (async () => {
+        for (let i = 0; i < msg.content.length; i += 4) {
+          res.write(chunk({ ...base, choices: [{ index: 0, delta: { content: msg.content.slice(i, i + 4) }, finish_reason: null }] }));
+          if (slow) await new Promise((r) => setTimeout(r, 500));
+        }
+        finish();
+      })();
+      return;
     }
-    res.write(chunk({ ...base, choices: [{ index: 0, delta: {}, finish_reason: fin }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }));
-    res.end("data: [DONE]\n\n");
+    finish();
+    function finish() {
+      res.write(chunk({ ...base, choices: [{ index: 0, delta: {}, finish_reason: fin }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }));
+      res.end("data: [DONE]\n\n");
+    }
   });
 }).listen(9001, "0.0.0.0", () => console.log("fake-llm: listening on 9001"));

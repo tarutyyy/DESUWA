@@ -61,6 +61,13 @@ export function createReplyRelay(deps: {
           }
           return;
         }
+        if (e.event === "replay.truncated") {
+          // Hermes が、途中の分を取りこぼしたと知らせてきた。欠けた返事は流さず、失敗として終える。
+          outcome = "lost";
+          deps.publish({ type: "speech.failed" });
+          abort.abort();
+          return;
+        }
         const terminal = TERMINAL[e.event];
         if (terminal === undefined) return; // ツールのイベント、message.interim、知らないもの
         outcome = terminal;
@@ -78,7 +85,7 @@ export function createReplyRelay(deps: {
       timers.clear(timer);
     }
     if (outcome === null) {
-      deps.publish({ type: "speech.failed" }); // 3-7 で、続きから取り直すようにする
+      deps.publish({ type: "speech.failed" }); 
       return "lost";
     }
     return outcome;

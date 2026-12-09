@@ -190,3 +190,24 @@ test("打ち切りは返事ごとに数える。順番待ちの間は数えず�
   await second;
   assert.deepEqual(ended, ["timeout", "timeout"]);
 });
+
+test("Hermes が取りこぼしを知らせてきたら、欠けた返事は流さず、失敗(lost)で終える。流れも閉じる", async () => {
+  const out: ChatEvent[] = [];
+  const ended: ReplyOutcome[] = [];
+  let aborted = false;
+  const relay = createReplyRelay({
+    follow: async (_id, onEvent, signal) => {
+      signal?.addEventListener("abort", () => { aborted = true; });
+      onEvent(delta("途中"));
+      onEvent({ event: "replay.truncated" });
+      onEvent(delta("つづき")); // 取りこぼしのあとのものは捨てる
+      onEvent({ event: "run.completed" });
+      return { ok: true };
+    },
+    publish: (e) => out.push(e), onReplyEnded: (_t, o) => ended.push(o),
+  });
+  await relay.enqueue(turn(), started());
+  assert.deepEqual(out, [{ type: "speech.delta", text: "途中" }, { type: "speech.failed" }]);
+  assert.deepEqual(ended, ["lost"]);
+  assert.equal(aborted, true);
+});

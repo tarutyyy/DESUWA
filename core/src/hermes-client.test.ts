@@ -145,18 +145,21 @@ function sseResponse(chunks: string[], opts: { hold?: boolean; status?: number; 
 }
 const ev = (o: unknown, id = 1) => `id: ${id}\ndata: ${JSON.stringify(o)}\n\n`;
 
-function followSetup(res: Response | ((signal: AbortSignal) => Response | Promise<Response>), over: { idleMs?: number } = {}) {
+// res が関数のときは、つなぐたびに呼ぶ(n は何回目の接続か。1から)。待つ処理は、待った時間を記録して、すぐ返す。
+function followSetup(res: Response | ((signal: AbortSignal, n: number) => Response | Promise<Response>), over: { idleMs?: number } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   const logs: string[] = [];
+  const waits: number[] = [];
   const client = createHermesClient({
     baseUrl: "http://hermes:8642", apiKey: "SECRET-KEY-123", log: (m) => logs.push(m), ...over,
+    sleep: async (ms) => { waits.push(ms); },
     fetch: (async (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return typeof res === "function" ? res(init.signal!) : res;
+      return typeof res === "function" ? res(init.signal!, calls.length) : res;
     }) as unknown as typeof fetch,
   });
   const events: HermesRunEvent[] = [];
-  return { calls, logs, events, follow: (id = "run_1", signal?: AbortSignal) => client.followRun(id, (e) => events.push(e), signal) };
+  return { calls, logs, waits, events, follow: (id = "run_1", signal?: AbortSignal) => client.followRun(id, (e) => events.push(e), signal) };
 }
 
 test("返事の流れ: 正しい宛先と鍵でつなぎ、届いた順に1件ずつ渡す。コメント行は読み飛ばす", async () => {
@@ -172,7 +175,7 @@ test("返事の流れ: 正しい宛先と鍵でつなぎ、届いた順に1件�
 });
 
 test("返事の流れ: 通信の区切りが1件の途中(日本語の途中でも)に入っても壊れない", async () => {
-  const bytes = enc.encode(ev({ event: "message.delta", delta: "ごきげんよう" }));
+  const bytes = enc.encode(ev({ event: "message.delta", delta: "ごきげんよう" }) + ev({ event: "run.completed" }, 2));
   const cut = bytes.indexOf(0x81) + 1; // 日本語の文字の途中で切る
   const parts = [bytes.slice(0, cut), bytes.slice(cut)];
   const res = new Response(new ReadableStream({ start(c) { for (const p of parts) c.enqueue(p); c.close(); } }), { status: 200 });
@@ -190,31 +193,98 @@ test("返事の流れ: 壊れた JSON・event 欄のないもの・配列は読�
 });
 
 test("返事の流れ: 200 以外(404・401)は開けなかったことになる", async () => {
-  for (const status of [404, 401, 500]) {
-    const { follow, logs } = followSetup(() => new Response("x", { status }));
+  for (const status of [404, 401, 403, 400]) { // 取り直しても同じなので、1回で諦める
+    const { follow, logs, calls } = followSetup(() => new Response("x", { status }));
     assert.deepEqual(await follow(), { ok: false, reason: "rejected", status });
     assert.match(logs[0]!, new RegExp(String(status)));
+    assert.equal(calls.length, 1);
   }
 });
 
-test("返事の流れ: つながらないときは network", async () => {
-  const { follow } = followSetup(() => { throw new TypeError("fetch failed"); });
+test("返事の流れ: つながらないときは、間隔をあけて取り直し、5回続けて失敗したら network で諦める", async () => {
+  const { follow, calls, waits } = followSetup(() => { throw new TypeError("fetch failed"); });
   assert.deepEqual(await follow(), { ok: false, reason: "network" });
+  assert.equal(calls.length, 6); // 最初の1回 + 取り直し5回
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 10000]);
+  assert.equal(calls.every((c) => !("last-event-id" in (c.init.headers as object))), true); // 1件も受け取っていないので、番号は付けない
 });
 
-test("返事の流れ: 途中で切れたときは network", async () => {
-  const res = new Response(new ReadableStream({
-    start(c) { c.enqueue(enc.encode(ev({ event: "message.delta", delta: "あ" }))); setTimeout(() => c.error(new Error("reset")), 10); },
-  }), { status: 200 });
-  const { events, follow } = followSetup(res);
-  assert.deepEqual(await follow(), { ok: false, reason: "network" });
-  assert.equal(events.length, 1); // 切れる前の分は渡っている
+test("返事の流れ: 途中で切れたら、最後に受け取った番号の次から取り直す。重なった分は二重に渡さない", async () => {
+  const f = followSetup((_signal, n) => {
+    if (n === 1) {
+      return new Response(new ReadableStream({
+        start(c) { c.enqueue(enc.encode(ev({ event: "message.delta", delta: "あ", seq: 1 }, 1) + ev({ event: "message.delta", delta: "い", seq: 2 }, 2))); setTimeout(() => c.error(new Error("reset")), 10); },
+      }), { status: 200 });
+    }
+    // 取り直しでは、重なった分(seq 2)から送られてきても、二重に渡さない
+    return sseResponse([ev({ event: "message.delta", delta: "い", seq: 2 }, 2), ev({ event: "message.delta", delta: "う", seq: 3 }, 3), ev({ event: "run.completed", seq: 4 }, 4)]);
+  });
+  assert.deepEqual(await f.follow(), { ok: true });
+  assert.deepEqual(f.events.map((e) => e.delta ?? e.event), ["あ", "い", "う", "run.completed"]);
+  assert.equal(f.calls.length, 2);
+  assert.equal((f.calls[1]!.init.headers as Record<string, string>)["last-event-id"], "2");
+  assert.deepEqual(f.waits, [1000]);
+});
+
+test("返事の流れ: 終わりの印が来ないまま閉じられたときも取り直す。取り直せなければ、閉じられたまま(ok)返す", async () => {
+  const f = followSetup((_s, n) => sseResponse(n === 1 ? [ev({ event: "message.delta", delta: "あ", seq: 1 })] : [ev({ event: "run.completed", seq: 2 }, 2)]));
+  assert.deepEqual(await f.follow(), { ok: true });
+  assert.deepEqual(f.events.map((e) => e.event), ["message.delta", "run.completed"]);
+
+  const never = followSetup(() => sseResponse([])); // 毎回、何も言わずに閉じる
+  assert.deepEqual(await never.follow(), { ok: true });
+  assert.equal(never.calls.length, 6);
+});
+
+test("返事の流れ: 新しいイベントが届いたら、失敗の数え直し。届かないまま5回続いたら諦める", async () => {
+  // 毎回1件だけ進んで切れる流れは、何度でも取り直せる(10回つないでも諦めない)
+  const f = followSetup((_s, n) => n <= 10
+    ? sseResponse([ev({ event: "message.delta", delta: String(n), seq: n }, n)])
+    : sseResponse([ev({ event: "run.completed", seq: 11 }, 11)]));
+  assert.deepEqual(await f.follow(), { ok: true });
+  assert.equal(f.calls.length, 11);
+  assert.equal(f.waits.every((w) => w === 1000), true); // 進むたびに、最初の間隔に戻る
+});
+
+test("返事の流れ: 取りこぼしの通知(replay.truncated)・終わりの印のあとは、取り直さない", async () => {
+  const t = followSetup(() => sseResponse([ev({ event: "replay.truncated", seq: 1 })]));
+  assert.deepEqual(await t.follow(), { ok: true });
+  assert.equal(t.calls.length, 1);
+  assert.deepEqual(t.events.map((e) => e.event), ["replay.truncated"]);
+  for (const end of ["run.failed", "run.cancelled", "run.interrupted"]) {
+    const f = followSetup(() => sseResponse([ev({ event: end })]));
+    assert.deepEqual(await f.follow(), { ok: true });
+    assert.equal(f.calls.length, 1, end);
+  }
+});
+
+test("返事の流れ: 5xx は取り直す。待っている間に signal で止めたら、そこで終わる", async () => {
+  const f = followSetup((_s, n) => (n === 1 ? new Response("x", { status: 502 }) : sseResponse([ev({ event: "run.completed" })])));
+  assert.deepEqual(await f.follow(), { ok: true });
+  assert.equal(f.calls.length, 2);
+
+  const ctl = new AbortController();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const calls: number[] = [];
+  const c = createHermesClient({
+    baseUrl: "http://h", apiKey: "k", sleep: () => gate, // 取り直しの待ちが、止まったまま
+    fetch: (async () => { calls.push(1); throw new TypeError("fetch failed"); }) as unknown as typeof fetch,
+  });
+  const p = c.followRun("r", () => {}, ctl.signal);
+  await new Promise((r) => setTimeout(r, 20));
+  ctl.abort();
+  assert.deepEqual(await p, { ok: false, reason: "aborted" });
+  assert.equal(calls.length, 1); // 待ちの間に止めたので、それ以上つながない
+  release();
 });
 
 test("返事の流れ: 無通信が上限を超えたら切る。生存確認が届いている間は切らない", async () => {
-  const hung = followSetup((signal) => sseResponse([ev({ event: "message.delta", delta: "あ" })], { hold: true, signal }), { idleMs: 30 });
-  assert.deepEqual(await hung.follow(), { ok: false, reason: "idle-timeout" });
+  const hung = followSetup((signal, n) => sseResponse(n === 1 ? [ev({ event: "message.delta", delta: "あ", seq: 1 })] : [], { hold: true, signal }), { idleMs: 30 });
+  assert.deepEqual(await hung.follow(), { ok: false, reason: "idle-timeout" }); // 無通信で切って、取り直して、また無通信で、最後は諦める
   assert.equal(hung.events.length, 1);
+  assert.equal(hung.calls.length, 6);
+  assert.equal((hung.calls[1]!.init.headers as Record<string, string>)["last-event-id"], "1");
 
   // 15ms ごとに生存確認が届く流れは、上限(60ms)を超えても続く
   const res = new Response(new ReadableStream({

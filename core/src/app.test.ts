@@ -296,6 +296,7 @@ test("/chat → Hermes: run を始められなかった(鍵違い)ときも /cha
 // 返事の流れを、試験の側から1件ずつ流し、閉じられる偽の Hermes。
 function controlledHermes() {
   const runs: { push: (s: string) => void; close: () => void }[] = [];
+  const conns: number[] = []; // run ごとの、返事の流れへつないだ回数(取り直しも数える)
   const enc = new TextEncoder();
   const fetchFn = (async (_url: string, init: RequestInit) => {
     if (init.method === "POST") {
@@ -303,6 +304,7 @@ function controlledHermes() {
       return Response.json({ run_id: `run_${runs.length}`, status: "started", replayed: false }, { status: 202 });
     }
     const n = Number(String(_url).split("/").at(-2)!.slice(4));
+    conns[n - 1] = (conns[n - 1] ?? 0) + 1;
     return new Response(new ReadableStream({
       start(c) {
         runs[n - 1] = { push: (s) => { try { c.enqueue(enc.encode(s)); } catch { /* 切れたあとに届いた分は、どこにも行かない */ } }, close: () => { try { c.close(); } catch { /* 閉じ済み */ } } };
@@ -310,7 +312,7 @@ function controlledHermes() {
       },
     }), { status: 200, headers: { "content-type": "text/event-stream" } });
   }) as unknown as typeof fetch;
-  return { fetchFn, run: (n: number) => runs[n - 1]! };
+  return { fetchFn, run: (n: number) => runs[n - 1]!, conns: (n: number) => conns[n - 1] ?? 0 };
 }
 const until = async (cond: () => boolean) => { for (let i = 0; !cond() && i < 200; i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(cond(), "条件が満たされませんでした"); };
 
@@ -359,13 +361,41 @@ test("返事が失敗・中止・中断で終わったら、お話中が戻り�
   }
 });
 
-test("終わりの印が来ないまま流れが切れたときも、お話中が戻り、困り顔になる", async () => {
+test("返事の途中で流れが切れても、取り直して最後まで届く。お話中は返事が終わるまで続き、困り顔にならない", async () => {
+  const h = controlledHermes();
+  const { app, base, ended, clock } = await startTalk(h);
+  try {
+    const reading = readChat(base, 3);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await say(base, "こんにちは")).status, 202);
+    await until(() => h.run(1) !== undefined);
+    h.run(1).push(frame({ event: "message.delta", delta: "ごきげん", seq: 1 }, 1));
+    h.run(1).close(); // 終わりの印なしで切れる
+    await until(() => h.conns(1) === 2);
+    clock.advance(5000);
+    assert.equal(mode(app), "talk");
+    h.run(1).push(frame({ event: "message.delta", delta: "よう", seq: 2 }, 2));
+    h.run(1).push(frame({ event: "run.completed", seq: 3 }, 3)); h.run(1).close();
+    await until(() => ended.length === 1);
+    clock.advance(2000);
+    assert.notEqual(mode(app), "talk");
+    assert.equal(expr(app), "neutral");
+    assert.deepEqual(await (await reading).until(), [
+      { type: "speech.delta", text: "ごきげん" }, { type: "speech.delta", text: "よう" }, { type: "speech.final" },
+    ]);
+    assert.deepEqual(ended, ["completed"]);
+  } finally { await app.stop(); }
+});
+
+test("流れが切れたまま取り直せなければ、お話中が戻り、困り顔になる", async () => {
   const h = controlledHermes();
   const { app, base, ended, clock } = await startTalk(h);
   try {
     assert.equal((await say(base, "こんにちは")).status, 202);
-    await until(() => h.run(1) !== undefined);
-    h.run(1).close(); // 終わりの印なしで閉じる
+    for (let i = 0; i < 6; i++) { // 最初の1回と、取り直し5回。毎回、何も言わずに閉じられる
+      await until(() => h.conns(1) === i + 1 && h.run(1) !== undefined);
+      h.run(1).close();
+    }
     await until(() => ended.length === 1);
     clock.advance(2000);
     assert.notEqual(mode(app), "talk");
