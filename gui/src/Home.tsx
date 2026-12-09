@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { StateMessage } from "./labels.ts";
 import { bubbleKey, bubbleLine, hideDelay, latestReply, TAP_HINT } from "./bubbleView.ts";
-import { Room } from "./Room.tsx";
 import { Stage } from "./Stage.tsx";
 import { HOME_PLACEMENT } from "./stage.ts";
 import type { ChatApi } from "./useChat.ts";
@@ -48,7 +47,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
   const line = tapLine ?? (latest === null ? "" : bubbleLine(latest));
   return (
     <section className="screen home" aria-label="ホーム画面">
-      <Room date={date} />
+      {/* 背景(Room)は、いったん外している。復活させるときは <Room date={date} /> をここへ。 */}
       <div className="home-top">
         <span className="chip-link" data-dozing={dozing} role="status">{linkText}</span>
         <button type="button" className="screen-btn" onClick={onChat}>チャット画面へ</button>

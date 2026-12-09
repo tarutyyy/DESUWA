@@ -68,7 +68,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 
 /* ホーム画面: 背景は屋敷の部屋。上の切り欠き・下のホームバーの内側にだけ、ボタンなどを置く */
 /* 部屋・お嬢様・吹き出しは、キーボードが出ても縮めない(--full-h は、キーボードが無いときの高さ)。底をそろえて、上へずらす。 */
-.home { --console-h: var(--kb-h, 48%); --scene-h: calc(var(--full-h, 100%) - var(--console-h)); color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.home { background: #2a2d3f; --console-h: var(--kb-h, 48%); --scene-h: calc(var(--full-h, 100%) - var(--console-h)); color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 .room { position: absolute; left: 0; top: 0; width: 100%; height: var(--scene-h); }
 .pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
 @keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
@@ -86,7 +86,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 /* キーボードが出ている間: ホームバーの余白は要らない。入力欄をキーボードのすぐ上に付け、部屋の床の色で下地を敷く(キーボードとなじませる)。 */
 /* キーボードが出ている間は、見える範囲が部屋だけになる(コンソールは、キーボードの下に隠れる)。入力欄は、その底に付ける。 */
 /* コンソール: 部屋の下。キーボードが出ると、この上に覆いかぶさる。中身は、これから足す。 */
-.console { position: absolute; left: 0; right: 0; top: var(--scene-h); height: var(--console-h); background: #241a1b; border-top: 1px solid rgba(255, 255, 255, .1); }
+.console { position: absolute; left: 0; right: 0; top: var(--scene-h); height: var(--console-h); background: #23263a; border-top: 1px solid rgba(255, 255, 255, .1); }
 .dock { position: absolute; left: 0; right: 0; bottom: var(--console-h); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .dock-notice { margin: 0; color: #ffd0d0; font-size: 0.8125rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .inputbar { display: flex; gap: 8px; flex: 1; min-width: 0; }
