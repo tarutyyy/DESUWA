@@ -23,7 +23,7 @@ export function createReplyView(out: Out, opts: { prefix?: string } = {}) {
         printed += e.text;
         return null;
       }
-      if (e.type === "speech.idle") return null; // つながった直後の「いまは話していない」。道具では、何もしない
+      if (e.type === "speech.idle" || e.type === "user.said") return null; // idle=つながった直後の「いまは話していない」、user.said=受け付けた発言。道具では、どちらも何もしない
       if (e.type === "speech.snapshot") {
         if (started && e.text.startsWith(printed)) {
           out.write(e.text.slice(printed.length)); // 続きだけ

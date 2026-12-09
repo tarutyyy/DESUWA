@@ -43,6 +43,7 @@ section[data-dozing="true"] .chips { opacity: 0.4; filter: grayscale(1); } /* åˆ
 .bubble[data-from="me"] { align-self: flex-end; background: var(--blue); }
 .bubble[data-from="ojo"] { align-self: flex-start; background: var(--gray); }
 .bubble[data-status="failed"] { background: var(--red); }
+.bubble[data-status="waiting"] { color: var(--muted); letter-spacing: 0.2em; }
 .failed { color: var(--muted); }
 .notice { min-height: 1.1rem; color: #c0392b; font-size: 0.875rem; }
 .composer { display: flex; gap: 8px; }

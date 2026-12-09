@@ -95,3 +95,22 @@ test("渡し先が失敗したら、ログに残して 500(202 と偽らない)"
   assert.equal(say("a"), 500);
   assert.match(logs[0]!, /boom/);
 });
+
+test("clientId(送った画面の名札)は任意。正しければ、そのまま渡される。無ければ、付かない", () => {
+  const { got, post } = setup();
+  assert.equal(post({ parts: [{ type: "text", text: "a" }], clientId: "k3f9x2_AB-z" }), 202);
+  assert.equal(post({ parts: [{ type: "text", text: "b" }] }), 202);
+  assert.deepEqual(got, [{ parts: [{ type: "text", text: "a" }], clientId: "k3f9x2_AB-z" }, { parts: [{ type: "text", text: "b" }] }]);
+  assert.ok(!("clientId" in got[1]!));
+  assert.equal(post({ parts: [{ type: "text", text: "c" }], clientId: "x".repeat(64) }), 202); // ちょうど上限
+});
+
+test("clientId が不正なら 400(渡さない): 文字でない・空・長すぎ・使えない文字・ほかの余計な項目", () => {
+  const { got, post } = setup();
+  const parts = [{ type: "text", text: "a" }];
+  for (const bad of [1, null, ["a"], {}, "", "x".repeat(65), "a b", "あ", "a/b", "<s>", "a\n"]) {
+    assert.equal(post({ parts, clientId: bad }), 400, JSON.stringify(bad));
+  }
+  assert.equal(post({ parts, clientId: "ok", extra: 1 }), 400);
+  assert.equal(got.length, 0);
+});

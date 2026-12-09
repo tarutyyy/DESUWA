@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { chatReducer, initialChat, parseChatEvent } from "./chatReducer.ts";
+import { chatReducer, initialChat, parseChatEvent, toAction } from "./chatReducer.ts";
+import type { ChatEvent } from "./types.ts";
 import { checkBeforeSend, countChars, describeSend, shouldSendOnKey } from "./chatInput.ts";
 import { shouldSendTyping } from "./typingGate.ts";
 import { useEventSource } from "./useEventSource.ts";
@@ -11,11 +12,18 @@ export function Chat() {
   const [notice, setNotice] = useState<string | null>(null);
   const [maxChars, setMaxChars] = useState<number | null>(null);
   const counter = useRef(0);
+  // この画面の名札(開いたときに作る。保存しない)。発言に添えて、コアが別の画面へ知らせるとき、自分の発言を見分けるために使う。
+  // (http では crypto.randomUUID が使えないので、乱数で作る)
+  const clientId = useRef(Array.from({ length: 16 }, () => Math.floor(Math.random() * 36).toString(36)).join(""));
   const logRef = useRef<HTMLDivElement>(null);
   const typing = useRef<{ lastSentAt: number | null; inFlight: boolean }>({ lastSentAt: null, inFlight: false });
   const stick = useRef(true); // いちばん下を見ているときだけ、自動で追いかける
 
-  useEventSource("/chat/stream", "chat", parseChatEvent, dispatch);
+  const onChatEvent = (e: ChatEvent) => {
+    const action = toAction(e, clientId.current, () => `s${++counter.current}`);
+    if (action !== null) dispatch(action);
+  };
+  useEventSource("/chat/stream", "chat", parseChatEvent, onChatEvent);
 
   // 発言の長さの上限は、コアから読む(画面は、数字を持たない)。読めなければ、送る前の確認だけ省く(コアが断る)。
   useEffect(() => {
@@ -46,7 +54,7 @@ export function Chat() {
     dispatch({ type: "me.sent", id, text: sent }); // 返事の言葉が先に届いても、順番が入れ替わらないよう、先に出す
     let status = 0;
     try {
-      status = (await fetch("/chat", { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text: sent }] }) })).status;
+      status = (await fetch("/chat", { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text: sent }], clientId: clientId.current }) })).status;
     } catch { /* 届かなかった */ }
     const message = describeSend(status, maxChars); // 0 は、届かなかった
     if (message === null) return;
@@ -87,10 +95,10 @@ export function Chat() {
       >
         {chat.bubbles.length === 0 && <p className="empty">話しかけてみましょう。</p>}
         {chat.bubbles.map((b) => (
-          <div key={b.id} className="bubble" data-from={b.from} data-status={b.status}>
-            {b.text.replace(/^\s+/, "")}{/* 返事の頭の空行は、見せない(モデルが付けることがある) */}
+          <div key={b.id} className="bubble" data-from={b.from} data-status={b.status} aria-label={b.status === "waiting" ? "お嬢様は考えています" : undefined}>
+            {b.status === "waiting" ? "…" : b.text.replace(/^\s+/, "")}{/* 返事の頭の空行は、見せない(モデルが付けることがある) */}
             {b.status === "failed" && <small className="failed">{b.text === "" ? "" : " "}(返事が届きませんでした)</small>}
-            {b.status === "interrupted" && <small className="failed"> (つながりが切れている間に終わりました。続きが欠けているかもしれません)</small>}
+            {b.status === "interrupted" && <small className="failed">{b.text === "" ? "" : " "}(つながりが切れている間に終わりました。続きが欠けているかもしれません)</small>}
           </div>
         ))}
       </div>

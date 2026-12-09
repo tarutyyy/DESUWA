@@ -222,7 +222,7 @@ async function readChat(base: string, n: number) {
       while (got.length < n) {
         const { done, value } = await reader.read();
         if (done) break;
-        for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") { const v = JSON.parse(e.data) as { type: string }; if (v.type !== "speech.idle") got.push(v); } // 接続直後の idle は、別の試験で確かめる
+        for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") { const v = JSON.parse(e.data) as { type: string }; if (v.type !== "speech.idle" && v.type !== "user.said") got.push(v); } // 接続直後の idle は、別の試験で確かめる
       }
       await reader.cancel();
       return got;
@@ -254,6 +254,63 @@ test("/chat → Hermes → /chat/stream: 発言ごとに run が1回だけ始ま
   } finally {
     await app.stop();
   }
+});
+
+// 発言(user.said)も含めて、/chat/stream の最初の n 件を集める
+async function readChatRaw(base: string, n: number, signal: AbortSignal) {
+  const res = await fetch(`${base}/chat/stream`, { signal });
+  const reader = res.body!.getReader();
+  const parser = createSseParser();
+  const decoder = new TextDecoder();
+  const got: { type: string; [k: string]: unknown }[] = [];
+  const giveUp = setTimeout(() => { void reader.cancel().catch(() => {}); }, 5000); // 届かなければ、待ち続けずに終わる(試験を止めない)
+  while (got.length < n) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    for (const e of parser.push(decoder.decode(value, { stream: true }))) if (e.event === "chat") got.push(JSON.parse(e.data));
+  }
+  clearTimeout(giveUp);
+  return got;
+}
+
+test("【別の画面へ発言を知らせる】受け付けた発言は、返事の言葉より先に user.said として全部の画面へ流れる。名札が無ければ from は null", async () => {
+  const h = fakeHermes(() => [": open\n\n", delta("はい"), completed("はい")]);
+  const { app, base } = await startWithHermes(h);
+  const stop = new AbortController();
+  try {
+    const reading = readChatRaw(base, 4, stop.signal); // 最初の idle + 発言 + 言葉 + final
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", body: JSON.stringify(body) });
+    assert.equal((await post({ parts: [{ type: "text", text: "こんにちは" }], clientId: "tab-A1" })).status, 202);
+    assert.deepEqual(await reading, [
+      { type: "speech.idle" },
+      { type: "user.said", text: "こんにちは", from: "tab-A1" },
+      { type: "speech.delta", text: "はい" },
+      { type: "speech.final" },
+    ]);
+    const next = readChatRaw(base, 2, stop.signal);
+    for (let i = 0; app.chatStream.count() < 1 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await post({ parts: [{ type: "text", text: "もう一度" }] })).status, 202);
+    const got = await next;
+    assert.deepEqual(got.find((e) => e.type === "user.said"), { type: "user.said", text: "もう一度", from: null });
+  } finally { stop.abort(); await app.stop(); }
+});
+
+test("【別の画面へ発言を知らせる】断った発言(不正な名札・長すぎ)は、流れない", async () => {
+  const h = fakeHermes(() => [": open\n\n", completed("")]);
+  const { app, base } = await startWithHermes(h, { maxChatChars: 5 });
+  const stop = new AbortController();
+  try {
+    const reading = readChatRaw(base, 2, stop.signal);
+    for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", body: JSON.stringify(body) });
+    assert.equal((await post({ parts: [{ type: "text", text: "はい" }], clientId: "bad id" })).status, 400);
+    assert.equal((await post({ parts: [{ type: "text", text: "ながすぎるはつげん" }], clientId: "ok" })).status, 413);
+    assert.equal((await post({ parts: [{ type: "text", text: "ok" }], clientId: "good" })).status, 202);
+    const got = await reading; // idle のあとに最初に届くのは、通った発言だけ
+    assert.deepEqual(got[1], { type: "user.said", text: "ok", from: "good" });
+    assert.equal(h.starts.length, 1);
+  } finally { stop.abort(); await app.stop(); }
 });
 
 test("/chat → Hermes: 2つの発言が重なっても、返事は混ざらず順に届く。同じ会話は同じ名札", async () => {

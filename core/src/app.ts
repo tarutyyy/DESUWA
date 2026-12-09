@@ -127,7 +127,11 @@ export function createApp(deps: AppDeps) {
     deliver,
   });
   driver.onNotice((n) => chatFlow.onNotice(n));
-  const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => chatFlow.handle(m) });
+  const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => {
+      chatFlow.handle(m); // 失敗したら、ここで投げる(流さない)
+      // 返事の言葉より先に届く(返事は、このあとの通信で始まる)。名札は、送った画面が自分の発言を見分けるため。
+      chatStream.publish({ type: "user.said", text: m.parts[0].text, from: m.clientId ?? null });
+    } });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
   const staticFiles = deps.guiDir ? createStaticFiles({ dir: deps.guiDir }) : null;

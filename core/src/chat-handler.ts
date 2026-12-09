@@ -10,7 +10,10 @@ export const DEFAULT_MAX_CHARS = 65_536;
 export const MAX_CHAT_BODY_BYTES = 512 * 1024;
 
 export type ChatPart = { type: "text"; text: string };
-export type ChatMessage = { parts: [ChatPart] };
+// clientId: 送った画面の名札(任意)。別の画面へ発言を知らせるとき、送った画面が自分の発言を見分けるためだけに使う。保存しない。
+export type ChatMessage = { parts: [ChatPart]; clientId?: string };
+export const MAX_CLIENT_ID_CHARS = 64;
+const CLIENT_ID = /^[A-Za-z0-9_-]+$/;
 
 export type ChatRequest = { method: string | undefined; body: Buffer };
 export type ChatResult = { status: 202 | 400 | 405 | 413 | 500 };
@@ -49,7 +52,15 @@ export function createChatHandler(deps: {
       } catch {
         return { status: 400 };
       }
-      if (!isObject(json) || !onlyKeys(json, ["parts"])) return { status: 400 };
+      if (!isObject(json)) return { status: 400 };
+      const hasClientId = "clientId" in json;
+      if (!onlyKeys(json, hasClientId ? ["parts", "clientId"] : ["parts"])) return { status: 400 };
+      let clientId: string | undefined;
+      if (hasClientId) {
+        const id = json.clientId;
+        if (typeof id !== "string" || id.length > MAX_CLIENT_ID_CHARS || !CLIENT_ID.test(id)) return { status: 400 };
+        clientId = id;
+      }
       const parts = json.parts;
       if (!Array.isArray(parts) || parts.length !== 1) return { status: 400 };
       const part = parts[0] as unknown;
@@ -59,7 +70,7 @@ export function createChatHandler(deps: {
       // 長さ(JavaScript の length は、数え方によらず「字数以上」なので、足りていれば数えずに通せる)
       if (text.length > maxChars && countChars(text) > maxChars) return { status: 413 };
       try {
-        deps.onMessage({ parts: [{ type: "text", text }] });
+        deps.onMessage(clientId === undefined ? { parts: [{ type: "text", text }] } : { parts: [{ type: "text", text }], clientId });
       } catch (e) {
         log(`chat: 発言の受け渡しで失敗: ${(e as Error).message}`);
         return { status: 500 };

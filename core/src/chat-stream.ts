@@ -7,6 +7,7 @@ import { createSseChannel } from "./sse-channel.ts";
 
 export type ChatEvent =
   | { type: "speech.snapshot"; text: string } // 途中でつながった画面だけに届く「ここまでの全文」。画面は、表示中の返事をこれで丸ごと置き換える
+  | { type: "user.said"; text: string; from: string | null } // 受け付けた発言。つながっている全部の画面へ流す(別の端末の発言を出すため)。from は、送った画面の名札(無ければ null)。保存しない
   | { type: "speech.idle" } // つながった直後で、いま話している返事が無いときだけ届く。切れている間に終わった返事を、画面が閉じるための知らせ
   | { type: "speech.delta"; text: string } // 言葉の続き(少しずつ)
   | { type: "speech.final" } // 返事が最後まで届いた

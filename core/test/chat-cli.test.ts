@@ -65,6 +65,15 @@ test("返事の表示: つながった直後の idle は、何も出さず、返
   assert.equal(a.text(), "> あ\n");
 });
 
+test("返事の表示: user.said(受け付けた発言)は、何も出さず、返事の終わりとも見なさない", () => {
+  const a = viewWith("> ");
+  assert.equal(a.view.onEvent({ type: "user.said", text: "こんにちは", from: null }), null);
+  a.view.onEvent({ type: "speech.delta", text: "あ" });
+  assert.equal(a.view.onEvent({ type: "user.said", text: "もう一つ", from: "x" }), null);
+  a.view.onEvent({ type: "speech.final" });
+  assert.equal(a.text(), "> あ\n");
+});
+
 test("発言の送信結果と、送る前の確認の説明", () => {
   assert.equal(describeSend(202, 10), null);
   assert.match(describeSend(413, 65536)!, /65,536 字/);
