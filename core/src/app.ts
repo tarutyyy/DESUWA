@@ -57,6 +57,9 @@ function serveSse(req: IncomingMessage, res: ServerResponse, channel: Channel) {
   });
   const c = channel.connect(res);
   if (c.accepted) res.on("close", c.disconnect);
+  // 登録が済んだことを、相手へすぐ知らせる(ヘッダーだけ先に送る)。送らないと、最初のデータが来るまで、
+  // 相手には「つながったか」が分からない(fetch が戻らない・EventSource の open が来ない)。
+  res.flushHeaders();
 }
 
 export function createApp(deps: AppDeps) {

@@ -8,6 +8,7 @@
     "dev": "node --watch src/main.ts",
     "smoke": "node src/smoke.ts",
     "watch": "node dev/watch.ts",
+    "chat": "node dev/chat.ts",
     "test": "node --test src/ test/"
   }
 }

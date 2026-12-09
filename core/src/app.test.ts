@@ -490,10 +490,11 @@ test("返事の途中で /chat/stream につなぎ直すと、最初に「ここ
     await until(() => ended.length === 1);
     clock.advance(2000);
     // 返事が終わったあとにつないだ画面には、何も送り直さない
-    // (何も送らない接続は、最初のデータが来るまで fetch が戻らない。100ms 待って戻らなければ、届いていない)
+    // (つながった直後に、ヘッダーだけは届く。本文が100ms 来なければ、何も送り直されていない)
     const stop = new AbortController();
-    const arrived = fetch(`${base}/chat/stream`, { signal: stop.signal }).then(() => "届いた", () => "届かない");
-    const got = await Promise.race([arrived, new Promise((r) => setTimeout(() => r("届かない"), 100))]);
+    const res = await fetch(`${base}/chat/stream`, { signal: stop.signal });
+    const reader = res.body!.getReader();
+    const got = await Promise.race([reader.read().then(() => "届いた", () => "届かない"), new Promise((r) => setTimeout(() => r("届かない"), 100))]);
     stop.abort();
     assert.equal(got, "届かない");
   } finally { await app.stop(); }
@@ -619,4 +620,21 @@ test("返事の途中でコアを止めても、読みかけの流れが残ら�
   await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(ended, []); // 止めたあとに、返事の終わりを伝えない
   assert.equal(clock.count(), 0); // 止めたあとに、タイマーを置き直さない
+});
+
+test("/chat/stream・/state/stream: つながった時点で、データが無くても、ヘッダーが届き、接続は登録済み", async () => {
+  const { app, base } = await start();
+  const stop = new AbortController();
+  try {
+    const res = await Promise.race([
+      fetch(`${base}/chat/stream`, { signal: stop.signal }),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("ヘッダーが届きません")), 1000)),
+    ]);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);
+    assert.equal(app.chatStream.count(), 1); // fetch が戻った時点で、登録済み(この後に発言しても、取りこぼさない)
+  } finally {
+    stop.abort();
+    await app.stop();
+  }
 });
