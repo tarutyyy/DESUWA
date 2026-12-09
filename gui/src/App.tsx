@@ -10,7 +10,7 @@ import type { Screen } from "./screen.ts";
 import type { LinkStatus } from "./useEventSource.ts";
 import { useChat } from "./useChat.ts";
 import { useCoreState } from "./useCoreState.ts";
-import { followVisualViewport } from "./visualViewport.ts";
+import { followVisualViewport, lockPageScroll } from "./visualViewport.ts";
 
 const LINK_TEXT: Record<LinkStatus, string> = { connecting: "接続中…", open: "つながっています", closed: "切断中(つなぎ直しています)" };
 
@@ -20,12 +20,14 @@ export function App() {
 }
 
 function Main() {
-  useEffect(followVisualViewport, []); // キーボードが出ても、入力欄が隠れないようにする
+  // キーボードに合わせて画面を縮めるのは、チャット画面だけ。ホーム画面は、キーボードに一切反応しない(ちらつきの元になる)。
   const core = useCoreState();
   const lastResponseAt = useRef(Date.now()); // 最後の応答(発言・入力中・作業中)の時刻。3 分の無応答の数え直しに使う
   const touch = useCallback(() => { lastResponseAt.current = Date.now(); }, []);
   const chat = useChat(touch);
   const [screen, setScreen] = useState<Screen>("home");
+  useEffect(() => (screen === "chat" ? followVisualViewport() : undefined), [screen]); // キーボードが出ても、入力欄が隠れないようにする
+  useEffect(lockPageScroll, []);
   const [date, setDate] = useState(() => new Date());
   const prevMode = useRef<Mode | null>(null);
 

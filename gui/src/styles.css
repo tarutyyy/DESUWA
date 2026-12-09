@@ -61,14 +61,14 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 /* ---- 画面(ホーム / チャット)。iPhone 16(393×852)の縦長が基準。パソコンでは、中央に細長く出す ---- */
 /* 見えている範囲(キーボードで縮む)に合わせて、画面全体を固定で置く。--vv-h / --vv-top は visualViewport.ts が入れる。 */
 .app { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; box-sizing: border-box; max-width: 430px; height: 100vh; height: var(--vv-h, 100dvh); margin: 0 auto; overflow: hidden; background: #1b1d29; }
-.app[data-screen="home"] { top: 0; height: var(--full-h, 100dvh); } /* ホームは、キーボードの出入りに一切つられない(位置合わせをすると、途中で画面が滑ってちらつく) */
+.app[data-screen="home"] { top: 0; height: 100dvh; } /* ホームは、キーボードの出入りに一切つられない(位置合わせをすると、途中で画面が滑ってちらつく) */
 .screen { position: absolute; inset: 0; box-sizing: border-box; }
 .screen-btn { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .25); color: #fff; font: inherit; font-size: 0.8125rem; border-radius: 999px; padding: 7px 14px; min-height: 36px; cursor: pointer; }
 .screen-btn:focus-visible, .send:focus-visible, .home-touch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ホーム画面: 背景は屋敷の部屋。上の切り欠き・下のホームバーの内側にだけ、ボタンなどを置く */
 /* 部屋・お嬢様・吹き出しは、キーボードが出ても縮めない(--full-h は、キーボードが無いときの高さ)。底をそろえて、上へずらす。 */
-.home { background: #2a2d3f; --console-h: var(--kb-h, 48%); --scene-h: calc(var(--full-h, 100%) - var(--console-h)); color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.home { background: #2a2d3f; --console-h: 50dvh; --scene-h: 50dvh; color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 .room { position: absolute; left: 0; top: 0; width: 100%; height: var(--scene-h); }
 .pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
 @keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }

@@ -32,22 +32,22 @@ export function followVisualViewport(): () => void {
     root.style.setProperty("--full-h", `${fullH}px`);
     if (kb) root.setAttribute("data-kb", ""); else root.removeAttribute("data-kb");
   };
-  // ページを指で動かせないようにする(動かすと、キーボードとの兼ね合いで画面が無秩序に動く)。.log(会話の一覧)と .dbg(開発用)の中だけは、そのまま動かせる。
-  const lock = (e: TouchEvent) => { if (e.touches.length > 0 && !(e.target instanceof Element && e.target.closest(".log, .dbg"))) e.preventDefault(); };
-  document.addEventListener("touchmove", lock, { passive: false });
-  const home = () => { if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0); };
-  window.addEventListener("scroll", home);
   apply();
   vv.addEventListener("resize", apply);
   vv.addEventListener("scroll", apply);
   window.addEventListener("resize", apply);
   return () => {
-    document.removeEventListener("touchmove", lock);
-    window.removeEventListener("scroll", home);
     vv.removeEventListener("resize", apply);
     vv.removeEventListener("scroll", apply);
     window.removeEventListener("resize", apply);
     for (const k of ["--vv-h", "--vv-top", "--full-h", "--kb-h"]) root.style.removeProperty(k);
     root.removeAttribute("data-kb");
   };
+}
+
+// ページを指で動かせないようにする(動かすと、キーボードとの兼ね合いで画面が無秩序に動く)。.log(会話の一覧)と .dbg(開発用)の中だけは、そのまま動かせる。
+export function lockPageScroll(): () => void {
+  const lock = (e: TouchEvent) => { if (e.touches.length > 0 && !(e.target instanceof Element && e.target.closest(".log, .dbg"))) e.preventDefault(); };
+  document.addEventListener("touchmove", lock, { passive: false });
+  return () => document.removeEventListener("touchmove", lock);
 }
