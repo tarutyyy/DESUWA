@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rive 6-1 web check</title>
+<style>body{margin:0;background:#222;color:#eee;font:14px sans-serif}canvas{width:393px;height:852px;display:block}
+#p{padding:8px}button{margin:2px}</style>
+<div id="p">
+  <button id="shake">揺れる ON/OFF</button>
+  <button id="left">左を見る</button><button id="right">右を見る</button>
+  <button id="close">閉じる/開く</button>
+  <span id="log"></span>
+</div>
+<canvas id="c" width="786" height="1704"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/@rive-app/canvas@2.58.0/rive.js"></script>
+<script>
+const log = t => document.getElementById('log').textContent = t;
+const r = new rive.Rive({
+  src: 'build/rive-test.riv', canvas: document.getElementById('c'),
+  autoplay: true, stateMachines: 'Ojousama', autoBind: true,
+  onLoad() { r.resizeDrawingSurfaceToCanvas(); window.vm = r.viewModelInstance; log('loaded'); },
+  onLoadError(e) { log('load error: ' + e); }
+});
+let sh = false, op = true;
+shake.onclick = () => { sh = !sh; vm.boolean('shaking').value = sh; };
+left.onclick  = () => { vm.number('eyeLX').value = -55; vm.number('eyeRX').value = 25; };
+right.onclick = () => { vm.number('eyeLX').value = -25; vm.number('eyeRX').value = 55; };
+close.onclick = () => { op = !op; vm.number('eyeOpen').value = op ? 1 : 0.1; };
+</script>

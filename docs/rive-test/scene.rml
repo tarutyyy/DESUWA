@@ -1,0 +1,100 @@
+<Rive version="1" kind="fragment">
+    <!-- 描画順は、先に書いたものが手前。目は体より前に書く。 6-1 の試験: 体(状態機械のレイヤー)と目(値でつなぐ)を別々に動かせるか。仕様は docs/art-spec-draft.md -->
+    <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:41"
+              width="393" height="852" name="Ojousama" id="0:2">
+
+        <Fill name="Background">
+            <SolidColor colorValue="FF3A2F2A" name="Color"/>
+        </Fill>
+
+        <Node x="196.5" y="500" name="bodyRoot" id="0:10">
+            <Shape x="-40" y="-10" name="eyeL" id="0:12">
+                <Ellipse width="26" height="40" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="FF000000" name="C"/></Fill>
+                <DataBindContext sourcePathIds="0:40-0:45" propertyKey="13"/>
+                <DataBindContext sourcePathIds="0:40-0:46" propertyKey="17"/>
+            </Shape>
+            <Shape x="40" y="-10" name="eyeR" id="0:13">
+                <Ellipse width="26" height="40" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="FF000000" name="C"/></Fill>
+                <DataBindContext sourcePathIds="0:40-0:47" propertyKey="13"/>
+                <DataBindContext sourcePathIds="0:40-0:46" propertyKey="17"/>
+            </Shape>
+            <Shape name="body" id="0:11">
+                <Ellipse width="220" height="220" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="FFF4E9DC" name="C"/></Fill>
+            </Shape>
+        </Node>
+
+        <Shape x="196.5" y="640" name="shadow" id="0:20">
+            <Ellipse width="170" height="30" name="Path"/>
+            <Fill name="Fill"><SolidColor colorValue="40000000" name="C"/></Fill>
+        </Shape>
+
+        <StateMachine name="Ojousama" id="0:7">
+            <!-- 体のレイヤー: shaking が false なら呼吸、true なら小刻みな揺れ -->
+            <StateMachineLayer name="Body" id="0:8">
+                <AnyState x="200" y="-120"/>
+                <ExitState x="400" y="-120"/>
+                <EntryState>
+                    <StateTransition stateToId="0:50"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:30" id="0:50">
+                    <StateTransition stateToId="0:51" duration="120">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:40-0:44" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState x="400" y="0" animationId="0:31" id="0:51">
+                    <StateTransition stateToId="0:50" duration="120">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:40-0:44" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <LinearAnimation fps="60" duration="120" loopValue="pingPong" name="breathe" id="0:30">
+            <KeyedObject objectId="0:10">
+                <KeyedProperty propertyKey="14">
+                    <KeyFrameDouble value="500" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="494" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation fps="60" duration="8" loopValue="pingPong" name="shake" id="0:31">
+            <KeyedObject objectId="0:10">
+                <KeyedProperty propertyKey="13">
+                    <KeyFrameDouble value="191.5" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="201.5" frame="8" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ViewModel defaultInstanceId="0:41" name="Ojousama" id="0:40">
+        <ViewModelPropertyBoolean name="shaking" id="0:44"/>
+        <ViewModelPropertyNumber name="eyeLX" id="0:45"/>
+        <ViewModelPropertyNumber name="eyeOpen" id="0:46"/>
+        <ViewModelPropertyNumber name="eyeRX" id="0:47"/>
+        <ViewModelInstance exports="true" name="Default" id="0:41">
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:44"/>
+            <ViewModelInstanceNumber propertyValue="-40" viewModelPropertyId="0:45"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:46"/>
+            <ViewModelInstanceNumber propertyValue="40" viewModelPropertyId="0:47"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>
