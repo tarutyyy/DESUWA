@@ -13,6 +13,7 @@
 }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
 html, body, #root { height: 100%; }
+html:has(.app[data-screen="home"]), body:has(.app[data-screen="home"]) { background: #2a2d3f; } /* ホーム画面の、さらに奥(押し上げや引っ張りで見える所)も、同じ色にする */
 html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; overflow: hidden; } /* ページ自体は動かせない。動かせるのは、中の .log と .dbg だけ */
 /* 画面の高さいっぱいの縦の並び: 上=状態、中=履歴(ここだけ伸び縮み・スクロール)、下=入力欄。dvh は、アドレスバーの出し入れで変わる「実際に見えている高さ」。 */
 .link { color: var(--muted); font-size: 0.8125rem; margin: 0; }
@@ -60,7 +61,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 
 /* ---- 画面(ホーム / チャット)。iPhone 16(393×852)の縦長が基準。パソコンでは、中央に細長く出す ---- */
 /* 見えている範囲(キーボードで縮む)に合わせて、画面全体を固定で置く。--vv-h / --vv-top は visualViewport.ts が入れる。 */
-.app { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; box-sizing: border-box; max-width: 430px; height: 100vh; height: var(--vv-h, 100dvh); margin: 0 auto; overflow: hidden; background: #1b1d29; }
+.app { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; box-sizing: border-box; max-width: 430px; height: 100vh; height: var(--vv-h, 100dvh); margin: 0 auto; overflow: hidden; background: #2a2d3f; }
 .app[data-screen="home"] { top: 0; height: 100dvh; } /* ホームは、キーボードの出入りに一切つられない(位置合わせをすると、途中で画面が滑ってちらつく) */
 .screen { position: absolute; inset: 0; box-sizing: border-box; }
 .screen-btn { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .25); color: #fff; font: inherit; font-size: 0.8125rem; border-radius: 999px; padding: 7px 14px; min-height: 36px; cursor: pointer; }
