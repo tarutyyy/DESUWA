@@ -2,8 +2,18 @@
 # (COMPOSE_FILE=compose.yaml:compose.dev.yaml を .env に書けば、-f は省略できる)
 services:
   hermes:
-    volumes:
-      - ./deploy/hermes/config.dev.yaml:/opt/data/config.yaml:ro
+    # 設定ファイルを /opt/data/config.yaml へ1ファイルだけ貼ると、Hermes が設定を書き換える
+    # (一時ファイルを置き換える)ときに「使用中」で失敗し、次の起動で回復できず落ち続ける。
+    # そこで、元の設定は別の場所に読み取り専用で置き、起動のたびに本物のファイルとしてコピーする。
+    # (開発では、手元の config.dev.yaml が常に正。Hermes が書き換えた内容は、起動で元に戻る)
+    volumes: !override
+      - hermes-data:/opt/data
+      - ./deploy/hermes/config.dev.yaml:/seed/config.yaml:ro
+    entrypoint:
+      - sh
+      - -c
+      - cp /seed/config.yaml /opt/data/config.yaml && chown 1000:1000 /opt/data/config.yaml && exec /opt/hermes/docker/entrypoint-dispatch.sh "$$@"
+      - hermes-entry
     depends_on:
       fake-llm:
         condition: service_started
