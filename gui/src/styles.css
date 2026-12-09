@@ -52,3 +52,16 @@ section[data-dozing="true"] .chips { opacity: 0.4; filter: grayscale(1); } /* �
 .composer button:disabled { opacity: 0.5; cursor: default; }
 .count { margin: 0; text-align: right; font-size: 0.75rem; color: var(--muted); }
 .count[data-over="true"] { color: #c0392b; font-weight: bold; }
+
+/* 舞台(仮の絵)。位置と大きさは、Stage が style で渡す(動作とは別の値)。 */
+.stage { position: relative; height: 200px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--gray); }
+.stage-character { position: absolute; width: 150px; transform-origin: 50% 100%; transition: left .8s ease, top .8s ease; }
+.character { display: block; width: 100%; overflow: visible; }
+.character .body { transform-origin: 100px 180px; animation: breathe 3.6s ease-in-out infinite; }
+.character[data-motion="shake"] .body { animation: shake .36s ease-in-out infinite; }
+.character .eye, .character .ball { transition: transform .35s ease, opacity .35s ease; }
+.character .blink { animation: blink 4.2s infinite; transform-origin: 100px 106px; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.99, 1.018); } }
+@keyframes shake { 0%, 100% { transform: translate(-1.5px, 0); } 50% { transform: translate(1.5px, -1.5px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .character .body, .character .blink { animation: none; } }

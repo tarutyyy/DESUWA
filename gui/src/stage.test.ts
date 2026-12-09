@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_PLACEMENT, FACE_BY_EXPRESSION, LOOK_BY_ACTIVITY, placementStyle, valuesFor } from "./stage.ts";
+import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
+import type { EngineState } from "./types.ts";
+
+test("表は、コアの動作と表情を過不足なく持つ(型の検査に加えて、実行時にも)", () => {
+  assert.deepEqual(Object.keys(LOOK_BY_ACTIVITY).sort(), [...ACTIVITIES].sort());
+  assert.deepEqual(Object.keys(FACE_BY_EXPRESSION).sort(), [...EXPRESSIONS].sort());
+});
+
+test("全部の動作と表情の組み合わせで、値が範囲に収まる", () => {
+  for (const activity of ACTIVITIES) for (const expression of EXPRESSIONS) {
+    const v = valuesFor({ mode: "idle", activity, expression }, false);
+    for (const k of ["lookX", "lookY"] as const) assert.ok(v[k] >= -1 && v[k] <= 1, `${activity} ${k}`);
+    for (const k of ["eyeOpen", "worry", "happy"] as const) assert.ok(v[k] >= 0 && v[k] <= 1, `${activity} ${k}`);
+  }
+});
+
+test("体が揺れるのは、話しているときだけ", () => {
+  for (const activity of ACTIVITIES) {
+    const v = valuesFor({ mode: "talk", activity, expression: "neutral" }, false);
+    assert.equal(v.bodyMotion === "shake", activity === "speaking", activity);
+  }
+});
+
+test("喜びは目を弧に、困りは目尻を下げる。通常は、どちらでもない", () => {
+  const s = (expression: EngineState["expression"]) => valuesFor({ mode: "idle", activity: "tea", expression }, false);
+  assert.deepEqual([s("joy").happy, s("joy").worry], [1, 0]);
+  assert.deepEqual([s("trouble").happy, s("trouble").worry > 0], [0, true]);
+  assert.deepEqual([s("neutral").happy, s("neutral").worry], [0, 0]);
+});
+
+test("居眠りは、状態にかかわらず、目を閉じて揺れない", () => {
+  const v = valuesFor({ mode: "talk", activity: "speaking", expression: "joy" }, true);
+  assert.equal(v.eyeOpen, 0);
+  assert.equal(v.bodyMotion, "breath");
+  assert.equal(v.happy, 0);
+});
+
+test("状態が無い・知らない値でも、壊さず、正面を向いた通常の顔", () => {
+  const n = valuesFor(null, false);
+  assert.deepEqual([n.lookX, n.lookY, n.eyeOpen, n.worry, n.happy, n.bodyMotion], [0, 0, 1, 0, 0, "breath"]);
+  const u = valuesFor({ mode: "x", activity: "constructor", expression: "__proto__" } as unknown as EngineState, false);
+  assert.deepEqual(u, n);
+});
+
+test("置き場所は、動作と無関係に、舞台の割合から位置を出す", () => {
+  assert.deepEqual(placementStyle(DEFAULT_PLACEMENT), { left: "50%", top: "66%", transform: "translate(-50%, -100%) scale(1)" });
+  assert.deepEqual(placementStyle({ x: 0.25, y: 0.5, scale: 0.4 }), { left: "25%", top: "50%", transform: "translate(-50%, -100%) scale(0.4)" });
+});

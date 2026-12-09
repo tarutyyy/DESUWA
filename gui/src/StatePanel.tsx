@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DOZE_TEXT, watchDoze } from "./doze.ts";
 import { ACTIVITY_LABELS, EXPRESSION_LABELS, MODE_LABELS, labelOf, parseState } from "./labels.ts";
 import type { Label } from "./labels.ts";
+import { Stage } from "./Stage.tsx";
 import { useEventSource } from "./useEventSource.ts";
 import type { LinkStatus } from "./useEventSource.ts";
 
@@ -31,6 +32,7 @@ export function StatePanel({ heading }: { heading?: ReactNode }) {
         {heading}
         <p className="link" data-status={dozing ? "closed" : status} role="status">{dozing ? linkText : `コア: ${linkText}`}</p>
       </div>
+      <Stage state={data} dozing={dozing} />
       <div className="chips">
         <Chip title="モード" label={data ? labelOf(MODE_LABELS, data.mode) : null} />
         <Chip title="していること" label={data ? labelOf(ACTIVITY_LABELS, data.activity) : null} />

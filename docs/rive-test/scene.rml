@@ -1,5 +1,5 @@
 <Rive version="1" kind="fragment">
-    <!-- 描画順は、先に書いたものが手前。目は体より前に書く。 6-1 の試験: 体(状態機械のレイヤー)と目(値でつなぐ)を別々に動かせるか。仕様は docs/art-spec-draft.md -->
+    <!-- 描画順は、先に書いたものが手前。目は体より前に書く。 6-1 の試験: 体(状態機械のレイヤー)と目(値でつなぐ)を別々に動かせるか。仕様は docs/art-spec.md(ここは正規化前の生の値で試した) -->
     <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:41"
               width="393" height="852" name="Ojousama" id="0:2">
 

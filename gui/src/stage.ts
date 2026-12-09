@@ -1,0 +1,59 @@
+// 舞台の取り決め(6-3/6-4)。エンジンの状態を、「絵が受け取る値」へ変える。
+// 絵(いまは仮の図形、あとで Rive)は、この値だけを見る。エンジンの名前(tea など)は、絵へ渡さない。
+// 値の意味は docs/art-spec.md。ここの名前を変えるときは、art-spec.md も直す。
+import type { Activity, EngineState, Expression } from "./types.ts";
+
+// 体の動き。shake は「話している」の小刻みな揺れ。breath は、呼吸だけ。
+export type BodyMotion = "breath" | "shake";
+
+export type CharacterValues = {
+  bodyMotion: BodyMotion;
+  lookX: number; // 見る向き。-1(左)〜 1(右)
+  lookY: number; // -1(上)〜 1(下)(画面の座標と同じ向き)
+  eyeOpen: number; // 0(閉じる)〜 1(開く)。まばたきは、絵の側で自動に入れる(ここでは扱わない)
+  worry: number; // 0〜1。目尻が下がる(困り)
+  happy: number; // 0〜1。目が弧になる(喜び)
+};
+
+// 舞台のなかの、キャラクターの置き場所。動作とは別の値(将来の奥行き: 遠い椅子、近寄る)。
+// x, y は、舞台の幅・高さに対する割合(0〜1、キャラクターの足もとの中心)。scale は、基準の大きさに対する倍率。
+export type Placement = { x: number; y: number; scale: number };
+export const DEFAULT_PLACEMENT: Placement = { x: 0.5, y: 0.66, scale: 1 };
+
+type Look = { lookX: number; lookY: number; bodyMotion: BodyMotion };
+// 動作ごとの、目の向きと体の動き(docs/mock の pose を、値にしたもの。動きの細かい変化は、絵の側)。
+// Record にしてあるので、エンジンに動作が増えて、ここが足りないと、tsc が落ちる。
+export const LOOK_BY_ACTIVITY: Record<Activity, Look> = {
+  tea: { lookX: 0.85, lookY: 0.3, bodyMotion: "breath" },
+  read: { lookX: 0.6, lookY: 0.4, bodyMotion: "breath" },
+  snack: { lookX: 0.8, lookY: 0.4, bodyMotion: "breath" },
+  window: { lookX: -0.9, lookY: -0.35, bodyMotion: "breath" },
+  listening: { lookX: 0, lookY: 0.05, bodyMotion: "breath" },
+  speaking: { lookX: 0.1, lookY: 0, bodyMotion: "shake" },
+  research: { lookX: 0, lookY: 0.12, bodyMotion: "breath" },
+  write: { lookX: 0.2, lookY: 0.55, bodyMotion: "breath" },
+  task: { lookX: 0, lookY: -0.15, bodyMotion: "breath" },
+};
+
+type Face = { worry: number; happy: number };
+export const FACE_BY_EXPRESSION: Record<Expression, Face> = {
+  neutral: { worry: 0, happy: 0 },
+  joy: { worry: 0, happy: 1 },
+  trouble: { worry: 0.7, happy: 0 },
+};
+
+const NEUTRAL_LOOK: Look = { lookX: 0, lookY: 0, bodyMotion: "breath" };
+
+// 知らない値が来ても、壊さない(コアだけ先に新しくなったとき)。状態が無いときも、正面を向いた通常の顔。
+// 居眠り(回線の不調)は、エンジンの状態ではなく、上から重ねる: 目を閉じて、揺れない。
+export function valuesFor(state: EngineState | null, dozing: boolean): CharacterValues {
+  if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0 };
+  const look = state && Object.hasOwn(LOOK_BY_ACTIVITY, state.activity) ? LOOK_BY_ACTIVITY[state.activity] : NEUTRAL_LOOK;
+  const face = state && Object.hasOwn(FACE_BY_EXPRESSION, state.expression) ? FACE_BY_EXPRESSION[state.expression] : FACE_BY_EXPRESSION.neutral;
+  return { ...look, eyeOpen: 1, ...face };
+}
+
+// 置き場所を、CSS の位置にする。足もとの中心を、(x, y)に合わせて、倍率をかける。
+export function placementStyle(p: Placement): { left: string; top: string; transform: string } {
+  return { left: `${p.x * 100}%`, top: `${p.y * 100}%`, transform: `translate(-50%, -100%) scale(${p.scale})` };
+}
