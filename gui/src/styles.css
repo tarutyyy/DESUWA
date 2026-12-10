@@ -120,3 +120,4 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .limits-row button { min-width: 36px; min-height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #333; color: #fff; font: 700 14px/1 system-ui, sans-serif; cursor: pointer; }
 .limits-panel table { width: 100%; margin-top: 6px; border-collapse: collapse; font: 600 12px/1.5 monospace; }
 .limits-panel th, .limits-panel td { text-align: right; padding: 1px 4px; } .limits-panel th:first-child, .limits-panel td:first-child { text-align: left; }
+.home[data-settled="false"] .stage-character { transition: none; }

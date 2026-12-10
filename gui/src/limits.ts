@@ -28,3 +28,10 @@ export function clampFeet(v: unknown, viewH: number): number {
 
 // 足もとの高さ(下端から px)を、置き場所(舞台の高さに対する割合 y。大きいほど下)に変える。
 export const placementYOf = (feetPx: number, viewH: number): number => (viewH - feetPx) / viewH;
+
+// ホーム画面のお嬢様の下限: いちばん下(影の下端)を、入力欄の上端より GAP_ABOVE_INPUT px 上に置く。
+// 影の下端は、絵の箱の下端より SHADOW_BELOW_BOX px 上にある(大きさ 280px のとき、測って 29.8px)。
+export const GAP_ABOVE_INPUT = 25;
+export const SHADOW_BELOW_BOX = 29.8;
+// inputTop = 入力欄の上端(舞台の上端から px)、sceneH = 舞台の高さ。戻り値 = 置き場所の y(舞台の高さに対する割合)。
+export const placementYAboveInput = (inputTop: number, sceneH: number): number => (inputTop - GAP_ABOVE_INPUT + SHADOW_BELOW_BOX) / sceneH;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { StateMessage } from "./labels.ts";
@@ -7,7 +7,7 @@ import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { isThinking } from "./chatReducer.ts";
 import { HOME_PLACEMENT } from "./stage.ts";
-import { placementYOf } from "./limits.ts";
+import { placementYAboveInput, placementYOf } from "./limits.ts";
 import type { ChatApi } from "./useChat.ts";
 
 // ホーム画面。キャラクターが大きくいて、タップや短い入力で、軽く話せる。放っておいても、振る舞いを眺められる。
@@ -17,6 +17,24 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const root = useRef<HTMLElement>(null);
+  // お嬢様の下限は、入力欄(の上端)にそろえる(入力欄の 25px 上)。描く前に測って、最初から正しい位置に置く(ずれて滑らないように)
+  const [belowY, setBelowY] = useState<number | null>(null);
+  const [settled, setSettled] = useState(false); // 最初の位置が決まって、1コマ描かれるまでは、位置の変化をなめらかにしない(82% の元の位置から滑って降りてこないように)
+  useLayoutEffect(() => {
+    const sec = root.current;
+    const bar = sec?.querySelector(".inputbar");
+    if (!sec || !bar) return;
+    const measure = () => {
+      const h = sec.clientHeight;
+      if (h > 0) setBelowY(placementYAboveInput(bar.getBoundingClientRect().top - sec.getBoundingClientRect().top, h));
+    };
+    measure();
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
+    const ro = new ResizeObserver(measure);
+    ro.observe(sec); ro.observe(bar);
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
 
   // お嬢様の返事が出る・伸びる・終わるたびに、吹き出しを出して、数秒後に消す(待っている間は、出し続ける)
   const latest = latestReply(chat.bubbles);
@@ -48,10 +66,10 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
   }
 
   // 開発用の調査盤が、足もとの高さ(下端から px)を指定しているときだけ、置き場所を変える
-  const placement = feetPx === null ? HOME_PLACEMENT : { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) };
+  const placement = feetPx !== null ? { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) } : belowY !== null ? { ...HOME_PLACEMENT, y: belowY } : HOME_PLACEMENT;
   const line = tapLine ?? (latest === null ? "" : bubbleLine(latest));
   return (
-    <section className="screen home" aria-label="ホーム画面">
+    <section ref={root} className="screen home" data-settled={settled} aria-label="ホーム画面">
       {/* 背景(Room)は、いったん外している。復活させるときは <Room date={date} /> をここへ。 */}
       <div className="home-top">
         <span className="chip-link" data-dozing={dozing} role="status">{linkText}</span>
@@ -59,7 +77,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
       </div>
       <div className="home-stage">
         <Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={280} placement={placement} />
-        <button type="button" className="home-touch" style={feetPx === null ? undefined : { top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
+        <button type="button" className="home-touch" style={{ top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
       <div className="say" data-visible={visible && line !== ""} role="status">

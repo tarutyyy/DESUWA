@@ -21,3 +21,10 @@ test("足もとの高さを、置き場所 y に変える(既定の y=0.82 は�
   assert.equal(placementYOf(0, 800), 1);
   assert.ok(Math.abs(placementYOf(144, 800) - 0.82) < 1e-9);
 });
+
+test("下限: 影の下端が、入力欄の上端より 25px 上になる置き場所", async () => {
+  const { placementYAboveInput, SHADOW_BELOW_BOX, GAP_ABOVE_INPUT } = await import("./limits.ts");
+  const y = placementYAboveInput(767, 812);
+  const boxBottom = y * 812;
+  assert.ok(Math.abs((boxBottom - SHADOW_BELOW_BOX) - (767 - GAP_ABOVE_INPUT)) < 1e-9);
+});
