@@ -1,0 +1,37 @@
+{
+ "artboard": 1024,
+ "body": {
+  "cx": 509.0,
+  "cy": 612.0,
+  "rx": 232.0,
+  "ry": 232.0
+ },
+ "eye": {
+  "width": 53.566576372113765,
+  "height": 102.44338694220676,
+  "corner_radius": 25.971168387378345,
+  "left_cx": 418.4079063003451,
+  "right_cx": 602.0398734456248,
+  "cy": 576.0722610451221
+ },
+ "shadow": {
+  "cx": 509.0,
+  "cy": 888.5,
+  "rx": 214.0,
+  "ry": 27.5
+ },
+ "colors": {
+  "body": "FDF0E6",
+  "hair_base": "FEDD87",
+  "hair_mid": "EFC05E",
+  "hair_shadow": "D4A446",
+  "eye": "20201D",
+  "ground_shadow": "E3E3E3"
+ },
+ "trace": {
+  "epsilon": 1.0,
+  "min_area": 25,
+  "overlap_px": 6,
+  "tension": 0.5
+ }
+}

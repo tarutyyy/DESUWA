@@ -1,0 +1,51 @@
+{
+ "head_ellipse": [
+  509.0,
+  560.0,
+  580.0,
+  580.0,
+  0.0
+ ],
+ "masks": {
+  "GroundShadow": {
+   "area": 19145,
+   "sha": "f0d4b271cf0a6d5648bba9ab52950e1eceae2b19dd9b5f55e029a535d8d599bf"
+  },
+  "LeftEye": {
+   "area": 4800,
+   "sha": "ddab1c049499d8deb1ca9b7fb4565405d3369e221f3f70f6092298d62ead6948"
+  },
+  "RightEye": {
+   "area": 4750,
+   "sha": "b212d1c6b790ac3f04643fdae1978417a6419a9603266a95bf30b6087bb6db0a"
+  },
+  "CharacterSilhouette": {
+   "area": 378942,
+   "sha": "2e90e09b2fd126865574a7e3f561e77291b6e5bdaeed702bff3b0e8974389ac4"
+  },
+  "Ahoge": {
+   "area": 15987,
+   "sha": "962c93fcd83a03585666805f0e9732dff576dcb51507b6424723b21ab94260f2"
+  },
+  "LeftDrill": {
+   "area": 54293,
+   "sha": "5c14c55e9d032d4a6997a0d20721a93dd69a098889e3b566aa64fc7c45658abf"
+  },
+  "RightDrill": {
+   "area": 53679,
+   "sha": "89eed8aa2e096bf2d6c200f0436dcd00bdda31c3a6780df99cd4f31f966e4c8e"
+  },
+  "Body": {
+   "area": 117801,
+   "sha": "0fda4b1a13cfc34b4fc7f49fa3832af6e43c98da9e58b30d86c6314b92adfb04"
+  },
+  "Bangs": {
+   "area": 127632,
+   "sha": "aae105902635cbb3993a6197b2b2718439ac423546c418ee28f12b8ae1d36cb7"
+  },
+  "Foreground": {
+   "area": 378942,
+   "sha": "2e90e09b2fd126865574a7e3f561e77291b6e5bdaeed702bff3b0e8974389ac4"
+  }
+ }
+}
