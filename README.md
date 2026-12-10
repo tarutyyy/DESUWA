@@ -83,7 +83,7 @@ docker compose up --build
 ### 試験
 
 ```bash
-cd core && node --test src/engine/ test/    # コア・エンジン
+cd core && npm test                               # コア・エンジン
 cd gui && npm test                          # 画面
 ```
 
