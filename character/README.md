@@ -29,4 +29,5 @@
 - `eyeX`, `eyeY`: 目の位置のずれ(絵の座標)/ `eyeOpen`: 目の縦の開き(0〜1)
 - `worryL`, `worryR`: 目の傾き(ラジアン、左右で逆向き)/ `happy`(喜びの弧の目の濃さ)と `eyeVis`(通常の目の濃さ。GUI が 1−happy を渡す)
 絵を作り直すときは `sh scripts/build.sh`(作成・採点・テスト・GUI へのコピーまで。採点が通らないと止まる)。
+ドリルは巻きごと(Coil01 > Coil02 > Coil03、入れ子)に分かれていて、根もと側が揺れると先がついてくる。区切りは模様を横切らない高さ(`COIL_Y`)。
 GUI 側の変換は `gui/src/RiveCharacter.tsx`。`gui/public/character.riv` は `output/character.riv` のコピー(作り直したら、コピーし直す)。

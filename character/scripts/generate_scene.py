@@ -13,8 +13,8 @@ hair=np.isin(lbl,[HL,HD,HM])
 yy,xx=np.mgrid[:H,:W]
 head=(xx-509.0)**2+(yy-560.0)**2<=290.0**2
 ah=M('Ahoge'); ld=M('LeftDrill'); rd=M('RightDrill')
-def ext(m):
-    k=S['overlap_px']; d=cv2.dilate(m.astype(np.uint8),np.ones((2*k+1,2*k+1)))>0
+def ext(m,k=None):
+    k=S['overlap_px'] if k is None else k; d=cv2.dilate(m.astype(np.uint8),np.ones((2*k+1,2*k+1)))>0
     return m|(d&hair)
 parts={'Ahoge':ah,'LeftDrill':ld,'RightDrill':rd}
 _ids=[0]
@@ -60,19 +60,33 @@ def node(name,children,pivot=(0,0),extra=''):
     i=nid(); IDS[name]=i
     return f'<Node x="{pivot[0]}" y="{pivot[1]}" name="{name}" id="{i}">'+'\n'.join(c for c in children if c)+extra+'</Node>'
 C=G['colors']
-def hairpart(name,mask,pivot,node_pivot=(0,0)):
+def hairpart(name,mask,pivot,node_pivot=(0,0),kids=()):
     e=ext(mask)
     base=shape('Surface',e,C['hair_base'],pivot)
     det=[]
     for cn,cc,col in (('InnerShadow',HD,C['hair_shadow']),('MidShade',HM,C['hair_mid'])):
         det.append(shape(cn,e&(lbl==cc),col,pivot))
     # details on top (first = top in Rive)
-    return node(name,det+[base],node_pivot)
+    return node(name,list(kids)+det+[base],node_pivot)
 # --- build ---
 b=G['body']; e=G['eye']; sh=G['shadow']
 lpiv=(215,420); rpiv=(805,420)
-left=node('LeftDrill',[hairpart('Coils',ld,lpiv)],lpiv)
-right=node('RightDrill',[hairpart('Coils',rd,rpiv)],rpiv)
+# ドリルを、巻きごとの3つに分ける(Coil01=根もと側 > Coil02 > Coil03=先)。入れ子にして、根もと側が揺れると先がついてくる。
+# 各巻きの軸は、その区切りの行の中央(根もとの巻きは従来どおり根もと)
+COIL_Y=(575,778) # 区切りは、模様(影)を横切らない高さにする(横切ると継ぎ目が見える)
+def coils(side,m,root):
+    cuts=(0,)+COIL_Y+(H,)
+    bands=[m&(yy>=cuts[i])&(yy<cuts[i+1]) for i in range(3)]
+    pivs=[root]
+    for y in COIL_Y:
+        xs=np.nonzero(m[y])[0]; pivs.append((float(xs.mean()),float(y)))
+    inner=None
+    for i in (2,1,0):
+        rel=(0,0) if i==0 else (pivs[i][0]-pivs[i-1][0],pivs[i][1]-pivs[i-1][1])
+        inner=hairpart(f'{side}Coil0{i+1}',bands[i],pivs[i],rel,[inner] if inner else [])
+    return inner
+left=node('LeftDrill',[coils('Left',ld,lpiv)],lpiv)
+right=node('RightDrill',[coils('Right',rd,rpiv)],rpiv)
 backhair=node('BackHair',[left,right])
 body=f'<Shape x="{b["cx"]}" y="{b["cy"]}" name="Body" id="{nid()}"><Ellipse width="{2*b["rx"]}" height="{2*b["ry"]}" name="Path"/>{fill(C["body"])}</Shape>'
 def eye(nm,cx,wk): return f'<Shape x="{cx}" y="{e["cy"]}" name="{nm}" id="{nid()}"><Rectangle width="{e["width"]}" height="{e["height"]}" cornerRadiusTL="{e["corner_radius"]}" linkCornerRadius="true" name="Path"/>{fill(C["eye"])}{bind("eyeOpen",17)}{bind(wk,15)}{bind("eyeVis",18)}</Shape>'
@@ -109,7 +123,9 @@ def sway(aid,oid,name,amp,frames):
 def swaylayer(lid,sid,aid,name):
     return f'<StateMachineLayer name="{name}" id="{lid}"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/><EntryState><StateTransition stateToId="{sid}"/></EntryState><AnimationState x="160" y="0" animationId="{aid}" id="{sid}"/></StateMachineLayer>'
 # 揺れ(回転、ラジアン)。軸は各部品のノードの原点=根もと。左右でずらして、同じ周期で揃わないようにする
-SWAYS=[('0:70','0:71','0:72','SwayLeftDrill','LeftDrill',0.035,260),('0:73','0:74','0:75','SwayRightDrill','RightDrill',0.035,310),('0:76','0:77','0:78','SwayAhoge','Ahoge',0.09,200)]
+# 揺れ(回転、ラジアン): (名前, 動かす部品, 振れ幅, 1周のコマ数)。周期を部品ごとにずらして、揃わないようにする。先ほど大きく振れる
+_sw=[('LeftCoil01',0.02,260),('LeftCoil02',0.03,230),('LeftCoil03',0.04,205),('RightCoil01',0.02,310),('RightCoil02',0.03,275),('RightCoil03',0.04,245),('Ahoge',0.09,200)]
+SWAYS=[(f'0:{400+3*i}',f'0:{401+3*i}',f'0:{402+3*i}','Sway'+n,n,a,f) for i,(n,a,f) in enumerate(_sw)]
 SWAYL=''.join(swaylayer(l,st,an,n) for l,st,an,n,o,a,f in SWAYS)
 SWAYA=''.join(sway(an,IDS[o],n,a,f) for l,st,an,n,o,a,f in SWAYS)
 def kf(frames_vals):
