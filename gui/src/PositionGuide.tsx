@@ -21,15 +21,17 @@ export function PositionGuide() {
   }, []);
   const bands = bandsFor(gap);
   return (
+    <>
+      <div aria-hidden="true" style={{ position: "fixed", left: 8, top: 56, zIndex: 9999, pointerEvents: "none", font: "700 12px/1.4 monospace", color: "#fff", background: "#000c", padding: "4px 8px", borderRadius: 6 }}>
+        ガイド表示中: 入力欄の下の端は、ページの下端から {gap}px(下の帯の ↓数字 = いまから下へ何px)
+      </div>
     <div aria-hidden="true" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: gap, zIndex: 9999, pointerEvents: "none" }}>
       {bands.map((b, i) => (
         <div key={b.from} style={{ position: "absolute", left: 0, right: 0, top: b.from, height: b.to - b.from, background: COLORS[i % COLORS.length], opacity: 0.85, font: "700 10px/1 monospace", color: "#000", display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 6, boxSizing: "border-box" }}>
           {b.to === gap && b.to % GUIDE_STEP !== 0 ? `↓${b.to}(下端)` : `↓${b.to}`}
         </div>
       ))}
-      <div style={{ position: "absolute", left: 6, top: -16, font: "700 11px/1 monospace", color: "#fff", background: "#000a", padding: "2px 6px", borderRadius: 4 }}>
-        いまの位置 = 下端から {gap}px(↓の数字 = いまから下へ何px)
-      </div>
     </div>
+    </>
   );
 }

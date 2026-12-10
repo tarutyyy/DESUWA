@@ -17,8 +17,15 @@ import { followVisualViewport, lockPageScroll } from "./visualViewport.ts";
 const LINK_TEXT: Record<LinkStatus, string> = { connecting: "接続中…", open: "つながっています", closed: "切断中(つなぎ直しています)" };
 
 export function App() {
-  if (isStageDebug(window.location.hash)) return <StageDebug />; // 開発用: /#stage
-  return <><Main />{isGuide(window.location.hash) && <PositionGuide />}</>; // 開発用: /#guide(入力欄の位置の目安)
+  // 開発用の合図(/#stage, /#guide)。付け足しただけ(再読み込みなし)でも効くように、ハッシュの変化を見る
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const on = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  if (isStageDebug(hash)) return <StageDebug />; // 開発用: /#stage
+  return <><Main />{isGuide(hash) && <PositionGuide />}</>; // 開発用: /#guide(入力欄の位置の目安)
 }
 
 function Main() {
