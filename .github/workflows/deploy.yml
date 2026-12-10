@@ -32,8 +32,24 @@ jobs:
       - name: 画面の試験と型の検査
         run: cd gui && npm ci --no-audit --no-fund && npm test && npm run typecheck
 
+  # Lean の証明と、実装との照らし合わせ(verify/README.md)。証明が崩れる・モデルと実装がずれると、更新しない。
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Lean の証明を確かめる(警告もエラー。sorry が残っていたら落ちる)
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: verify
+      - name: 実装とモデルの照らし合わせ(Lean が無いと失敗にする)
+        run: cd core && REQUIRE_LEAN=1 node --test test/conformance.test.ts
+
   deploy:
-    needs: test
+    needs: [test, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # main への push と手動実行だけ(念のため)

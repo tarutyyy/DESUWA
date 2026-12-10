@@ -55,10 +55,16 @@ def decideMode (f : Facts) : Mode :=
   else if f.active then .listen
   else .idle
 
--- 待機の動作を 1 つ選ぶ。avoid は除く。r は「何番目を選ぶか」(実装では floor(rng * 候補数))。
+-- 待機の動作を 1 つ選ぶ。avoid は除く。
+-- r は乱数を 1024 分の r にしたもの(実装の rng() = r / 1024)。選ぶ番号は floor(rng * 候補数)。
+-- 1024 分の 1 にそろえると、小数の誤差なしで、実装と同じ答えになる(照らし合わせの試験のため)。
 def pickIdle (r : Nat) (avoid : Option Act) : Act :=
   let cs := IdleActs.filter (fun a => some a != avoid)
-  cs.getD (min r (cs.length - 1)) .tea
+  cs.getD (min (r * cs.length / 1024) (cs.length - 1)) .tea
+
+-- 次の切り替えまでの時間。実装の idleInterval(最低 1 ミリ秒)。r は 1024 分の r。
+def ivOf (idleMin idleMax r : Nat) : Nat :=
+  max 1 (idleMin + r * (idleMax - idleMin) / 1024)
 
 def targetOf (m : Mode) (prev : Option Shown) (now r : Nat) (w : Act) : Act :=
   match m with

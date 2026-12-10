@@ -3,10 +3,11 @@
 `.github/workflows/deploy.yml` が、main への push で動きます。
 
 1. `test`(GitHub の機械): コア・画面の試験と型の検査
+   `verify`(同じく GitHub の機械): Lean の証明(`verify/`)と、実装との照らし合わせの試験(`core/test/conformance.test.ts`)
 2. `deploy`(GitHub の機械): Tailscale につなぎ、ミニ PC へ ssh して `deploy/update.sh` を実行
    (変わった部分だけ作り直し、元気になるまで待つ)
 
-試験が落ちると、ミニ PC は更新されません。手動で動かすなら Actions タブの deploy →「Run workflow」。
+試験(`test` と `verify` の両方)が落ちると、ミニ PC は更新されません。手動で動かすなら Actions タブの deploy →「Run workflow」。
 
 ## 安全のしくみ(リポジトリは公開)
 - self-hosted runner は使わない。他人が PR で workflow を書き換えても、ミニ PC のコマンドは動かない。
