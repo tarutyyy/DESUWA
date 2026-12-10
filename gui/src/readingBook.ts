@@ -1,6 +1,6 @@
 // 読書の本の形(絵の座標 1024 四方に重ねる)。DOM なしの関数だけ(試験できる)。
 // 本は、上から見た平面(x = 画面の右、z = こちら)に、立体として組み、斜め上(pitch)から見た絵に直している。
-// お嬢様→こちらを 12 時としたとき、背は 11 時の線の上に垂直に立つ。太い背から、表紙・背表紙が、垂直にお嬢様のほうへ伸びる。
+// お嬢様→こちらを 12 時としたとき、背は 11 時のあたり(既定は 12 時から 27°)の線の上に垂直に立つ。太い背から、表紙・背表紙が、垂直にお嬢様のほうへ伸びる。
 // 閉じているとき、表紙と背表紙は平行。開くと、表紙がこちらへ振れて、2 枚のあいだに紙の上の縁(弧)が見える。
 // 形のもとは docs/mock/reading-book.html。位置・開き・めくりは、姿勢の層(pose.ts の ReadPose)が毎コマ決める。
 const RAD = Math.PI / 180;
@@ -14,7 +14,7 @@ export type BookShape = {
   pitch: number; // 斜め上から見る角度(度)
   open: number; // 開いたときの、表紙と背表紙のなす角(度)
 };
-export const DEFAULT_SHAPE: BookShape = { ray: 30, dist: 362, groundX: 509, groundY: 637, height: 180, length: 132, thick: 44, pitch: 25, open: 90 };
+export const DEFAULT_SHAPE: BookShape = { ray: 27, dist: 382, groundX: 564, groundY: 674, height: 180, length: 132, thick: 44, pitch: 25, open: 68 };
 export const BOOK_OPEN = DEFAULT_SHAPE.open;
 // 背(とじ目の中心)の、絵の上の位置
 export function bookOrigin(s: BookShape = DEFAULT_SHAPE): [number, number] {

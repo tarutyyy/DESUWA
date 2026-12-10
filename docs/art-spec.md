@@ -63,7 +63,7 @@
 | `LeftCoil01〜03` / `RightCoil01〜03` | 縦ロール。3つに分けて、根もとから順に、大きく・ゆっくりずれて揺れる |
 | `Ahoge` | アホ毛。ゆっくり揺れる |
 | `TeaSet` / `TeaSaucer` / `TeaCup` / `TeaSteam` | お茶のカップ一式(コバルトの磁器に金のふち。取っ手は左)。形は `TeaSet.tsx`、位置・傾き・大きさ・濃さは `pose.ts` の `TeaPose`。絵の座標に、体の前へ重ねる(体の呼吸には、ついてこない) |
-| `ReadingSet` / `ReadLorgnette` / `ReadBook` / `ReadBookBody` | 読書の小物。ローネットは、金の細い縁(下半分の U 字 2 つと橋。レンズは無い)と、左端から内向きに 10° で出る柄。本は、赤に金の飾りで、太い背が、お嬢様から見て 11 時の線の上に垂直に立ち、背から表紙・背表紙が、お嬢様のほうへ伸びる。形は `ReadingSet.tsx`(ローネット)と `readingBook.ts`(本。立体を斜め上から見た絵にする計算)、位置・濃さ・開き・めくりは `pose.ts` の `ReadPose`。ローネットは、目と体の呼吸に合わせて動く。本は、体の呼吸にはついてこない |
+| `ReadingSet` / `ReadLorgnette` / `ReadBook` / `ReadBookBody` | 読書の小物。ローネットは、金の細い縁(下半分の U 字 2 つと橋。レンズは無い)と、左端から内向きに 10° で出る柄。本は、赤に金の飾りで、太い背が、お嬢様から見て 11 時のあたり(12 時から 27°)の線の上に垂直に立ち、背から表紙・背表紙が、お嬢様のほうへ伸びる。形は `ReadingSet.tsx`(ローネット)と `readingBook.ts`(本。立体を斜め上から見た絵にする計算)、位置・濃さ・開き・めくりは `pose.ts` の `ReadPose`。ローネットは、目と体の呼吸に合わせて動く。本は、体の呼吸にはついてこない |
 
 - 部品の名前を変えるときは、`character/scripts/generate_scene.py`(元)と `SvgCharacter.tsx` を一緒に直す。
 - 動きの数値(周期・大きさ)は、`pose.ts` の定数と `pose-layer.md`。Rive 版の数値に合わせてある。

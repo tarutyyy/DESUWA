@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPoseEngine, MIN_OPEN } from "./pose.ts";
+import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
 const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false };
@@ -156,7 +157,7 @@ test("読書: ローネットが現れ、閉じた本が現れ、表紙が開き
   assert.ok(at(1.2)!.lorgnetteVis > 0.99 && at(1.2)!.bookVis > 0 && at(1.2)!.bookVis < 1); // ローネット → 本が現れ始める
   assert.equal(at(2.0)!.open, 0); // 現れたときは、閉じている
   assert.ok(at(1.9)!.bookVis > 0.99);
-  assert.ok(at(4.0)!.open > 89.9 && at(4.0)!.flip === null); // 開いた
+  assert.ok(at(4.0)!.open > BOOK_OPEN - 0.1 && at(4.0)!.flip === null); // 開いた
   const turn = at(5.6)!;
   assert.ok(turn.flip !== null && turn.flip > 0.08 && turn.flip < 0.92); // めくっている
   assert.equal(at(6.5)!.flip, null);

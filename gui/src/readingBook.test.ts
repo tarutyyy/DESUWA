@@ -19,7 +19,7 @@ test("本の絵: 開くと、紙の縁(クリーム色の面)が見えるよう�
   assert.notEqual(bookMarkup(BOOK_OPEN, 0.5), open); // めくっている1枚は、開いただけの絵に足される
 });
 
-test("本の絵: 背は、お嬢様から見て11時の線の上(球体の右下)にある", () => {
+test("本の絵: 背は、お嬢様から見て11時のあたり(12時から27°)の線の上(球体の右下)にある", () => {
   assert.ok(BOOK_ORIGIN[0] > 509 && BOOK_ORIGIN[0] < 800 && BOOK_ORIGIN[1] > 700 && BOOK_ORIGIN[1] < 880);
 });
 
@@ -42,7 +42,7 @@ test("本の絵: 閉じたときも、上に紙の面(長方形)が見える。�
   assert.ok(Math.min(...xs) < -40, "表紙の外の面が、背の左へ伸びていない");
 });
 
-test("本の置き場所: 向き・距離のつまみで動く。既定値は、11時の線の上", () => {
+test("本の置き場所: 向き・距離のつまみで動く。既定値は、12時から27°(11時のあたり)の線の上", () => {
   assert.deepEqual(bookOrigin(), BOOK_ORIGIN);
   assert.ok(bookOrigin({ ...DEFAULT_SHAPE, ray: 60 })[0] > BOOK_ORIGIN[0]); // 10時のほうが、より横(画面の右)
   assert.ok(bookOrigin({ ...DEFAULT_SHAPE, dist: 500 })[0] > BOOK_ORIGIN[0]);
