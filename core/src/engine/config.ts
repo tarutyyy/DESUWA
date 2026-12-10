@@ -69,6 +69,10 @@ export function resolveConfig(input: unknown = {}): EngineConfig {
     out[key] = v;
   }
   const cfg = out as EngineConfig;
+  // 0 だと、切り替えた直後の「次の切り替え時刻」が「いま」になり、次に起きる時刻が決まらず、待機の動作が止まる(verify/Idle.lean の no_stall)
+  if (cfg.idleSwitchMinMs < 1) {
+    throw new Error("idleSwitchMinMs は 1 以上にしてください(0 だと待機の動作が止まります)");
+  }
   if (cfg.idleSwitchMinMs > cfg.idleSwitchMaxMs) {
     throw new Error("idleSwitchMinMs は idleSwitchMaxMs 以下にしてください");
   }

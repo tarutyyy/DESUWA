@@ -29,7 +29,8 @@ export function pickIdleActivity(rng: Rng, avoid: Activity | null): Activity {
 
 // 次の切り替えまでの時間(設定の範囲から乱数で)。
 export function idleInterval(rng: Rng, cfg: EngineConfig): number {
-  return cfg.idleSwitchMinMs + rng() * (cfg.idleSwitchMaxMs - cfg.idleSwitchMinMs);
+  // 最低 1 ミリ秒。0 だと次の切り替え時刻が「いま」になり、止まる(設定の検査をすり抜けても守る)
+  return Math.max(1, cfg.idleSwitchMinMs + rng() * (cfg.idleSwitchMaxMs - cfg.idleSwitchMinMs));
 }
 
 // 複数の種類が動いていて、いまの動作が使えないときの優先順(仮)。

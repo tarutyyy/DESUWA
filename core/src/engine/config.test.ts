@@ -28,6 +28,12 @@ test("待機の最小が最大より大きいとエラー", () => {
   assert.throws(() => resolveConfig({ idleSwitchMinMs: 50_000 }), /idleSwitchMinMs/);
 });
 
+test("待機の切り替え間隔の下限が 0 だとエラー(待機の動作が止まるため)", () => {
+  assert.throws(() => resolveConfig({ idleSwitchMinMs: 0, idleSwitchMaxMs: 0 }), /idleSwitchMinMs/);
+  assert.throws(() => resolveConfig({ idleSwitchMinMs: 0 }), /idleSwitchMinMs/);
+  assert.equal(resolveConfig({ idleSwitchMinMs: 1, idleSwitchMaxMs: 1 }).idleSwitchMinMs, 1);
+});
+
 test("ファイルから読む。無ければ初期値、壊れていればエラー", () => {
   const dir = mkdtempSync(join(tmpdir(), "engine-cfg-"));
   assert.deepEqual(loadConfig(join(dir, "none.json")), DEFAULT_CONFIG);

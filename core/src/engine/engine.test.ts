@@ -133,3 +133,16 @@ test("作業の合間に、ツールが失敗すると、困りになる", () =>
   e.advance(100 + cfg.expressionRevertMs);
   assert.equal(e.snapshot().expression, "neutral");
 });
+
+test("待機の間隔が 0 の設定を直接渡しても、待機の動作は止まらない(次に起きる時刻が必ずある)", () => {
+  const cfg = { ...DEFAULT_CONFIG, idleSwitchMinMs: 0, idleSwitchMaxMs: 0 };
+  const e = createEngine({ config: cfg, rng: () => 0, now: 0 });
+  let t = 0;
+  const seen = [e.snapshot().activity];
+  for (let i = 0; i < 4; i++) {
+    const w = e.nextWakeAt();
+    assert.notEqual(w, null);
+    t = w!; e.advance(t); seen.push(e.snapshot().activity);
+  }
+  assert.equal(new Set(seen).size > 1, true);
+});
