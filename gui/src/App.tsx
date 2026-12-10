@@ -3,6 +3,8 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import type { Mode } from "./types.ts";
 import { DOZE_TEXT, DOZE_TEXT_DEGRADED } from "./doze.ts";
 import { Home } from "./Home.tsx";
+import { CharacterLimits } from "./CharacterLimits.tsx";
+import { clampFeet } from "./limits.ts";
 import { StageDebug } from "./StageDebug.tsx";
 import { isStageDebug } from "./stageDebug.ts";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
@@ -59,13 +61,20 @@ function Main() {
     return () => clearInterval(id);
   }, [mode, screen]);
 
+  // 開発用の調査(お嬢様の上下の限界)。「調査」ボタンで出し入れし、足もとの高さ(下端から px)は覚えておく
+  const [limits, setLimits] = useState(() => { try { return localStorage.getItem("desuwa.limits") === "1"; } catch { return false; } });
+  const [feet, setFeet] = useState<number | null>(() => { try { const v = localStorage.getItem("desuwa.feet"); return v === null ? null : clampFeet(v, window.innerHeight); } catch { return null; } });
+  const toggleLimits = () => setLimits((on) => { try { localStorage.setItem("desuwa.limits", on ? "0" : "1"); } catch { /* 覚えられなくてもよい */ } return !on; });
+  const changeFeet = (n: number | null) => { setFeet(n); try { if (n === null) localStorage.removeItem("desuwa.feet"); else localStorage.setItem("desuwa.feet", String(n)); } catch { /* 同上 */ } };
   const go = (s: Screen) => { touch(); setScreen(s); };
   const linkText = core.lineDozing ? DOZE_TEXT : core.dozing ? DOZE_TEXT_DEGRADED : core.status === "open" ? LINK_TEXT.open : LINK_TEXT.connecting;
 
   return (
     <main className="app" data-screen={screen}>
+      {screen === "home" && limits && <CharacterLimits feet={feet} onFeet={changeFeet} />}
+      <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button>
       {screen === "home"
-        ? <Home chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} />
+        ? <Home chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} feetPx={limits ? feet : null} />
         : <ChatScreen chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} onHome={() => go("home")} />}
     </main>
   );

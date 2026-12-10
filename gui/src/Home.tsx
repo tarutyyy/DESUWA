@@ -7,11 +7,12 @@ import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { isThinking } from "./chatReducer.ts";
 import { HOME_PLACEMENT } from "./stage.ts";
+import { placementYOf } from "./limits.ts";
 import type { ChatApi } from "./useChat.ts";
 
 // ホーム画面。キャラクターが大きくいて、タップや短い入力で、軽く話せる。放っておいても、振る舞いを眺められる。
 // 上下の「使えない余白」(切り欠き・ホームバー)には、何も置かない(env(safe-area-inset-*) の内側に置く)。
-export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: ChatApi; state: StateMessage | null; dozing: boolean; linkText: string; date: Date; onChat: () => void }) {
+export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = null }: { chat: ChatApi; state: StateMessage | null; dozing: boolean; linkText: string; date: Date; onChat: () => void; feetPx?: number | null }) {
   const [text, setText] = useState("");
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
@@ -46,6 +47,8 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
     if (!(await chat.send(sent))) setText((cur) => (cur === "" ? sent : cur));
   }
 
+  // 開発用の調査盤が、足もとの高さ(下端から px)を指定しているときだけ、置き場所を変える
+  const placement = feetPx === null ? HOME_PLACEMENT : { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) };
   const line = tapLine ?? (latest === null ? "" : bubbleLine(latest));
   return (
     <section className="screen home" aria-label="ホーム画面">
@@ -55,8 +58,8 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
         <button type="button" className="screen-btn" onClick={onChat}>チャット画面へ</button>
       </div>
       <div className="home-stage">
-        <Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={280} placement={HOME_PLACEMENT} />
-        <button type="button" className="home-touch" onClick={tap} aria-label="お嬢様に触れる" />
+        <Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={280} placement={placement} />
+        <button type="button" className="home-touch" style={feetPx === null ? undefined : { top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
       <div className="say" data-visible={visible && line !== ""} role="status">

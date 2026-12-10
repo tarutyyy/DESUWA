@@ -1,0 +1,76 @@
+import { useEffect, useState } from "react";
+import { clampFeet, marginsOf } from "./limits.ts";
+import type { Edges, Margins } from "./limits.ts";
+
+// 開発用の調査盤(ホーム画面)。お嬢様の上限・下限を調べる。
+//  ・数字 = お嬢様の足もと(箱の下端)を、画面の下端から何 px に置くか。
+//  ・色の線 = 赤: 髪(いちばん上)/ 青: 影(いちばん下)/ 緑: 上のチップの下端 / 黄: 入力欄の上端。
+//  ・余白 = 正は余裕、負は重なり。動きの最大(呼吸・跳ね)は、「最大」の欄に出る(測りはじめからの最小・最大)。
+const rect = (sel: string): DOMRect | null => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+
+function measure(): Edges | null {
+  const body = rect('[data-n="FloatingBody"]');
+  const shadow = rect('[data-n="GroundShadow"]');
+  const chips = rect(".home-top");
+  const input = rect(".inputbar");
+  if (!body || !shadow || !chips || !input) return null;
+  return { viewH: window.innerHeight, charTop: body.top, shadowBottom: shadow.bottom, chipsBottom: chips.bottom, inputTop: input.top };
+}
+
+export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet: (n: number | null) => void }) {
+  const [e, setE] = useState<Edges | null>(null);
+  const [lo, setLo] = useState<Margins | null>(null); // 測りはじめからの、余白の最小(動きでいちばん近づいたとき)
+  const [boxBottom, setBoxBottom] = useState(0);
+  useEffect(() => { setLo(null); }, [feet]);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const m = measure();
+      if (m) {
+        setE(m);
+        const now = marginsOf(m);
+        setLo((cur) => cur === null ? now : {
+          aboveToChips: Math.min(cur.aboveToChips, now.aboveToChips), aboveToScreen: Math.min(cur.aboveToScreen, now.aboveToScreen),
+          belowToInput: Math.min(cur.belowToInput, now.belowToInput), belowToScreen: Math.min(cur.belowToScreen, now.belowToScreen),
+        });
+        const box = rect(".stage-character");
+        if (box) setBoxBottom(Math.round(window.innerHeight - box.bottom));
+      }
+      raf = window.setTimeout(tick, 100);
+    };
+    tick();
+    return () => window.clearTimeout(raf);
+  }, []);
+  const shown = feet ?? boxBottom;
+  const now = e ? marginsOf(e) : null;
+  const line = (y: number, color: string, label: string) => (
+    <div key={label} style={{ position: "fixed", left: 0, right: 0, top: y, borderTop: `2px solid ${color}`, zIndex: 9998, pointerEvents: "none", font: "700 10px/1 monospace", color, textShadow: "0 0 3px #000" }}>
+      <span style={{ background: "#000a", padding: "1px 4px" }}>{label} {Math.round(y)}px</span>
+    </div>
+  );
+  const cell = (v: number | undefined) => (v === undefined ? "-" : String(v));
+  return (
+    <>
+      {e && [line(e.charTop, "#ff4d4d", "髪の先 (上から)"), line(e.shadowBottom, "#4da6ff", "影の下 (上から)"), line(e.chipsBottom, "#4dff88", "チップの下"), line(e.inputTop, "#ffe14d", "入力欄の上")]}
+      <div className="limits-panel" role="group" aria-label="お嬢様の上下の限界の調査">
+        <div className="limits-row">
+          <span>足もと 下端から</span>
+          <button type="button" aria-label="1px 下げる" onClick={() => onFeet(clampFeet(shown - 1, window.innerHeight))}>−</button>
+          <input type="number" inputMode="numeric" value={shown} aria-label="足もとの高さ(下端から px)" onChange={(ev) => onFeet(clampFeet(ev.target.value, window.innerHeight))} />
+          <button type="button" aria-label="1px 上げる" onClick={() => onFeet(clampFeet(shown + 1, window.innerHeight))}>＋</button>
+          <span>px</span>
+          <button type="button" onClick={() => onFeet(null)}>戻す</button>
+        </div>
+        <table>
+          <thead><tr><th>余白(px)</th><th>いま</th><th>最小</th></tr></thead>
+          <tbody>
+            <tr><td>髪 → チップ</td><td>{cell(now?.aboveToChips)}</td><td>{cell(lo?.aboveToChips)}</td></tr>
+            <tr><td>髪 → 画面の上</td><td>{cell(now?.aboveToScreen)}</td><td>{cell(lo?.aboveToScreen)}</td></tr>
+            <tr><td>影 → 入力欄</td><td>{cell(now?.belowToInput)}</td><td>{cell(lo?.belowToInput)}</td></tr>
+            <tr><td>影 → 画面の下</td><td>{cell(now?.belowToScreen)}</td><td>{cell(lo?.belowToScreen)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

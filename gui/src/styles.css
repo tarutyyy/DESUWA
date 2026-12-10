@@ -110,3 +110,13 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 
 /* キーボードが出たときの動きは、iPhone に任せる(入力欄が隠れそうになると、iPhone がページごと押し上げる)。こちらでは動かさない。
    お嬢様は、押し上げられても上で見切れない高さに置く(iPhone 16 基準)。 */
+
+/* 開発用: お嬢様の上下の限界の調査(CharacterLimits)。上の端の中央に、小さなボタンと調査盤 */
+.limits-toggle { position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); min-width: 44px; min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .7); font: 600 11px/1 system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.limits-toggle[aria-pressed="true"] { background: #4da6ff; color: #000; border-color: #4da6ff; }
+.limits-panel { position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 48px); transform: translateX(-50%); width: min(94vw, 360px); padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .78); color: #fff; font: 600 12px/1.3 system-ui, sans-serif; white-space: nowrap; }
+.limits-row { display: flex; align-items: center; gap: 6px; }
+.limits-row input { width: 64px; min-height: 32px; text-align: center; font: 700 16px/1 monospace; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #111; color: #fff; }
+.limits-row button { min-width: 36px; min-height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #333; color: #fff; font: 700 14px/1 system-ui, sans-serif; cursor: pointer; }
+.limits-panel table { width: 100%; margin-top: 6px; border-collapse: collapse; font: 600 12px/1.5 monospace; }
+.limits-panel th, .limits-panel td { text-align: right; padding: 1px 4px; } .limits-panel th:first-child, .limits-panel td:first-child { text-align: left; }
