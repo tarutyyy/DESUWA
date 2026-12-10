@@ -28,4 +28,5 @@
 - `shaking`(真偽): 偽=呼吸、真=小刻みな揺れ(FloatingBody を動かす。影は動かない)
 - `eyeX`, `eyeY`: 目の位置のずれ(絵の座標)/ `eyeOpen`: 目の縦の開き(0〜1)
 - `worryL`, `worryR`: 目の傾き(ラジアン、左右で逆向き)/ `happy`: 受け口だけ(目の弧の形は未実装)
+絵を作り直すときは `sh scripts/build.sh`(作成・採点・テスト・GUI へのコピーまで。採点が通らないと止まる)。
 GUI 側の変換は `gui/src/RiveCharacter.tsx`。`gui/public/character.riv` は `output/character.riv` のコピー(作り直したら、コピーし直す)。
