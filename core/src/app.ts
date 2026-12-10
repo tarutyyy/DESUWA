@@ -152,6 +152,12 @@ export function createApp(deps: AppDeps) {
       res.end('{"status":"ok"}');
       return;
     }
+    // スマートフォンの起動が遅いとき、「押してから何秒後にここへ届いたか」を見るための記録。
+    // 5 秒ごとの /health と、Hermes からの /hook は、うるさいので残さない(上で /health は返し済み)。
+    if (req.url !== "/hook") {
+      const ua = headerOne(req.headers["user-agent"]) ?? "-";
+      log(`access: ${new Date().toISOString()} ${req.method} ${req.url} from ${req.socket.remoteAddress ?? "?"} ua=${ua.slice(0, 60)}`);
+    }
     if (req.method === "POST" && req.url === "/hook") {
       const body = await readBody(req, MAX_BODY_BYTES);
       const h = req.headers;
