@@ -8,7 +8,8 @@ import { Home } from "./Home.tsx";
 import { ViewportDebug } from "./ViewportDebug.tsx";
 // import { clampFeet } from "./limits.ts";
 import { StageDebug } from "./StageDebug.tsx";
-import { isStageDebug } from "./stageDebug.ts";
+import { isStageDebug, isTeaDebug } from "./stageDebug.ts";
+import { TeaDebug } from "./TeaDebug.tsx";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
 import type { Screen } from "./screen.ts";
 import type { LinkStatus } from "./useEventSource.ts";
@@ -27,6 +28,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (isStageDebug(hash)) return <StageDebug />; // 開発用: /#stage
+  if (isTeaDebug(hash)) return <TeaDebug />; // 開発用: /#tea(お茶を飲む動きの確認)
   return <Main />;
 }
 

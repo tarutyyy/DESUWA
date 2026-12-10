@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_PLACEMENT, FACE_BY_EXPRESSION, LOOK_BY_ACTIVITY, placementStyle, valuesFor } from "./stage.ts";
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
-import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, stateOf } from "./stageDebug.ts";
+import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, isTeaDebug, stateOf } from "./stageDebug.ts";
 import type { EngineState } from "./types.ts";
 
 test("表は、コアの動作と表情を過不足なく持つ(型の検査に加えて、実行時にも)", () => {
@@ -79,4 +79,9 @@ test("思案は、お話中だけ。作業中・待機中や居眠りには、�
   assert.deepEqual(valuesFor(work, false, true), valuesFor(work, false, false));
   const talk: EngineState = { mode: "talk", activity: "speaking", expression: "neutral" };
   assert.equal(valuesFor(talk, true, true).eyeOpen, 0);
+});
+
+test("お茶のデバッグ画面: #tea のときだけ出す", () => {
+  assert.equal(isTeaDebug("#tea"), true);
+  for (const h of ["", "#", "#stage", "#tea2"]) assert.equal(isTeaDebug(h), false, h);
 });

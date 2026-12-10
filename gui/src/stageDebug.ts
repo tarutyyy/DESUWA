@@ -3,6 +3,11 @@ export function isStageDebug(hash: string): boolean {
   return hash === "#stage";
 }
 
+// お茶のデバッグ画面(`/#tea`)を出すかどうかの判定。
+export function isTeaDebug(hash: string): boolean {
+  return hash === "#tea";
+}
+
 // 手動の切り替え画面が持つ状態(エンジンの状態と同じ形に、組み立てる)。
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
 import type { Activity, EngineState, Expression, Mode } from "./types.ts";

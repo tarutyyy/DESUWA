@@ -60,10 +60,15 @@ function apply(els: Map<string, Element>, p: Pose) {
   for (const name of SWAY_NAMES) { const b = at(name); set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(p.sway[name]))})`); }
 }
 
-export function SvgCharacter({ values }: { values: CharacterValues }) {
+// 開発用の時間の操作(お茶のデバッグ画面が使う)。本番は渡さない。speed は時間の倍率、paused で止める、advance は、いますぐ進める秒数(1回ぶん)。
+export type Clock = { paused: boolean; speed: number; advance: number };
+
+export function SvgCharacter({ values, clock, onFrame }: { values: CharacterValues; clock?: Clock; onFrame?: (p: Pose) => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const latest = useRef(values);
   latest.current = values;
+  const clockRef = useRef(clock); clockRef.current = clock;
+  const frameRef = useRef(onFrame); frameRef.current = onFrame;
 
   useEffect(() => {
     const root = svg.current;
@@ -73,8 +78,13 @@ export function SvgCharacter({ values }: { values: CharacterValues }) {
     const engine = createPoseEngine({ reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
     let last = performance.now();
     let raf = requestAnimationFrame(function frame(now) {
-      apply(els, engine.update((now - last) / 1000, latest.current));
+      const c = clockRef.current;
+      const real = (now - last) / 1000;
       last = now;
+      if (c && c.advance > 0) { for (let a = c.advance; a > 0; a -= 1 / 60) engine.update(Math.min(1 / 60, a), latest.current); c.advance = 0; }
+      const pose = engine.update(c ? (c.paused ? 0 : real * c.speed) : real, latest.current);
+      apply(els, pose);
+      frameRef.current?.(pose);
       raf = requestAnimationFrame(frame);
     });
     return () => cancelAnimationFrame(raf);
