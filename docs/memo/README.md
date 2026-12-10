@@ -6,5 +6,6 @@
 | ファイル | 内容 |
 |---|---|
 | hair-rework-lessons.md | 髪の作り直し(2026-12-10)の教訓と、次にやること |
+| gaze-on-tap.md | タップした場所に目を向ける機能の方針(保留) |
 | design-prompts.md | 画面デザインを Claude に作らせるためのプロンプト(使い捨て) |
 | parts/hair-parts.png | 髪のパーツ一覧の確認用画像(`scripts/parts_sheet.py` で作り直せる) |
