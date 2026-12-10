@@ -54,11 +54,12 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .dbg fieldset { border: 1px solid var(--border); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .dbg label { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
 .dbg-row { width: 100%; }
-.dbg-row input { flex: 1; }
+.dbg-row { flex-wrap: wrap; }
+.dbg-row input { flex: 1; min-width: 0; }
 .dbg-btns { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .dbg button { min-height: 32px; }
 .dbg button[aria-pressed="true"] { outline: 2px solid var(--accent, #f0c36a); }
-.dbg pre { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+.dbg pre { margin: 0; font-size: 0.8125rem; color: var(--muted); white-space: pre-wrap; word-break: break-all; }
 
 .stage[data-variant="bare"] { border: 0; background: none; height: 100%; overflow: visible; border-radius: 0; }
 
