@@ -1,0 +1,81 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createPoseEngine, MIN_OPEN } from "./pose.ts";
+import type { CharacterValues } from "./stage.ts";
+
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0 };
+const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
+function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
+  const e = createPoseEngine(opts);
+  const out: { t: number; p: ReturnType<typeof e.update> }[] = [];
+  for (let t = 0; t < seconds; t += 0.01) out.push({ t, p: e.update(0.01, values(t)) });
+  return out;
+}
+
+test("呼吸: 5秒の周期で、10だけ上がり、影が縮む", () => {
+  const r = run(() => base, 5);
+  assert.ok(Math.min(...r.map((x) => x.p.bodyY)) < -9.9);
+  assert.ok(Math.max(...r.map((x) => x.p.bodyY)) <= 0.001);
+  assert.ok(Math.min(...r.map((x) => x.p.shadowScale)) < 0.95);
+});
+
+test("揺れ: 話している間は、左右に±5ほど振れ、0.15秒で混ざる", () => {
+  const r = run(() => ({ ...base, bodyMotion: "shake" }), 1);
+  assert.ok(Math.max(...r.map((x) => x.p.bodyX)) > 4.5);
+  assert.ok(Math.min(...r.map((x) => x.p.bodyX)) < -4.5);
+  assert.ok(Math.abs(r[3]!.p.bodyX) < 3); // 始めは、まだ混ざり切っていない
+});
+
+test("跳ね: 喜びが0.5を超えると1回だけはねる。喜びが続いても繰り返さない", () => {
+  const r = run(() => ({ ...base, happy: 1 }), 6);
+  assert.ok(Math.min(...r.filter((x) => x.t < 1.2).map((x) => x.p.bodyY)) < -30);
+  assert.ok(Math.min(...r.filter((x) => x.t > 2).map((x) => x.p.bodyY)) > -10.5); // 呼吸の高さだけ
+});
+
+test("跳ね: 喜びが戻ってから、もう一度喜ぶと、また1回はねる", () => {
+  const r = run((t) => ({ ...base, happy: t < 1.5 || t > 3 ? 1 : 0 }), 5);
+  assert.ok(Math.min(...r.filter((x) => x.t > 3 && x.t < 4.2).map((x) => x.p.bodyY)) < -30);
+});
+
+test("跳ね: 話している間は、はねない(話し終わってから)", () => {
+  const r = run((t) => ({ ...base, happy: 1, bodyMotion: t < 2 ? "shake" : "breath" }), 4);
+  assert.ok(Math.min(...r.filter((x) => x.t < 1.9).map((x) => x.p.bodyY)) > -6);
+  assert.ok(Math.min(...r.filter((x) => x.t > 2).map((x) => x.p.bodyY)) < -30);
+});
+
+test("まばたき: 起きている間、2秒ごろ閉じて、すぐ開く", () => {
+  const r = run(() => base, 3);
+  assert.ok(Math.min(...r.map((x) => x.p.eyeOpen)) < 0.3);
+  assert.ok(r[r.length - 1]!.p.eyeOpen > 0.9);
+});
+
+test("居眠り(開き0)の間は、まばたきを入れず、下限の開きのまま", () => {
+  const r = run(() => ({ ...base, eyeOpen: 0 }), 10);
+  assert.ok(r.every((x) => Math.abs(x.p.eyeOpen - MIN_OPEN) < 1e-9));
+});
+
+test("目標へなめらかに追う: 視線は1秒で32に近づく。最初の1コマで飛ばない", () => {
+  const r = run(() => ({ ...base, lookX: 1 }), 1.5);
+  assert.ok(Math.abs(r[0]!.p.eyeX - 32) < 1e-9); // 起動時は、目標に合わせて始める
+  const e = createPoseEngine({ random: noRandom });
+  e.update(0.01, base);
+  let p = e.update(0.01, { ...base, lookX: 1 });
+  assert.ok(p.eyeX > 0 && p.eyeX < 5);
+  for (let i = 0; i < 100; i++) p = e.update(0.01, { ...base, lookX: 1 });
+  assert.ok(p.eyeX > 31);
+});
+
+test("困りは左右で逆向きに傾く。喜びが増えると通常の目が薄くなる", () => {
+  const r = run(() => ({ ...base, worry: 1, happy: 1 }), 1);
+  const p = r[r.length - 1]!.p;
+  assert.ok(p.worryL > 0.37 && p.worryR < -0.37);
+  assert.ok(p.eyeVis < 0.01 && p.happy > 0.99);
+});
+
+test("ドリルとアホ毛は、静止の姿勢から始まり、揺れる。『動きを減らす』では止まる", () => {
+  const r = run(() => base, 4);
+  assert.ok(Math.abs(r[0]!.p.sway.Ahoge) < 0.02);
+  assert.ok(Math.max(...r.map((x) => Math.abs(x.p.sway.Ahoge))) > 0.08);
+  const q = run(() => ({ ...base, happy: 1 }), 3, { random: noRandom, reducedMotion: true });
+  assert.ok(q.every((x) => x.p.bodyY === 0 && x.p.sway.Ahoge === 0));
+});
