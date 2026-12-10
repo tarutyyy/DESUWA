@@ -95,7 +95,7 @@ basehair=node('BaseHair',[shape('Surface',hp_ext,C['hair_base'],bpiv)],bpiv)
 apiv=(520,300)
 ahoge=hairpart('Ahoge',ah,apiv,apiv)
 frontair=node('FrontHair',[ahoge,bangs,basehair])
-shadow=f'<Shape x="{sh["cx"]}" y="{sh["cy"]}" name="GroundShadow" id="{nid()}"><Ellipse width="{2*sh["rx"]}" height="{2*sh["ry"]}" name="Path"/>{fill(C["ground_shadow"])}</Shape>'
+shadow=f'<Shape x="{sh["cx"]}" y="{sh["cy"]}" name="GroundShadow" id="{IDS.setdefault("GroundShadow",nid())}"><Ellipse width="{2*sh["rx"]}" height="{2*sh["ry"]}" name="Path"/>{fill(C["ground_shadow"])}</Shape>'
 floating=node('FloatingBody',[frontair,eyes,body,backhair])
 character=node('Character',[floating,shadow])
 FB=IDS['FloatingBody']
@@ -112,14 +112,32 @@ def swaylayer(lid,sid,aid,name):
 SWAYS=[('0:70','0:71','0:72','SwayLeftDrill','LeftDrill',0.035,260),('0:73','0:74','0:75','SwayRightDrill','RightDrill',0.035,310),('0:76','0:77','0:78','SwayAhoge','Ahoge',0.09,200)]
 SWAYL=''.join(swaylayer(l,st,an,n) for l,st,an,n,o,a,f in SWAYS)
 SWAYA=''.join(sway(an,IDS[o],n,a,f) for l,st,an,n,o,a,f in SWAYS)
+def kf(frames_vals):
+    return ''.join(f'<KeyFrameDouble value="{v}" frame="{f}" interpolationType="linear"/>' for f,v in frames_vals)
+def keyed(oid,props):
+    return f'<KeyedObject objectId="{oid}">'+''.join(f'<KeyedProperty propertyKey="{k}">{kf(fv)}</KeyedProperty>' for k,fv in props)+'</KeyedObject>'
+SH=IDS['GroundShadow']
+def shadow_scale(pairs): # 体が上がると影が小さくなる
+    return keyed(SH,[(16,pairs),(17,pairs)])
+def anim(aid,name,dur,loop,*objs):
+    return f'<LinearAnimation fps="60" duration="{dur}" loopValue="{loop}" name="{name}" id="{aid}">{"".join(objs)}</LinearAnimation>'
+def numcond(op,v): return f'<TransitionViewModelCondition opValue="{op}"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:40-{VM["happy"]}" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="{v}"/></TransitionViewModelCondition>'
+ANIMS=(anim('0:30','breath',150,'pingPong',keyed(FB,[(13,[(0,0)]),(14,[(0,0),(150,-10)])]),shadow_scale([(0,1),(150,0.94)]))
+ +anim('0:31','shake',8,'pingPong',keyed(FB,[(13,[(0,-5),(8,5)]),(14,[(0,-5)])]),shadow_scale([(0,1)]))
+ # 喜びの跳ね: 2回はねて(高さ36→22)、静止の位置に戻る。1回きりで、そのあとは呼吸に戻る
+ +anim('0:32','joyBounce',60,'oneShot',keyed(FB,[(13,[(0,0)]),(14,[(0,0),(14,-36),(28,0),(40,-22),(52,0),(60,0)])]),shadow_scale([(0,1),(14,0.8),(28,1),(40,0.88),(52,1)])))
+def tr(to,*conds,dur=150,exit=False):
+    ex=' enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"' if exit else ''
+    return f'<StateTransition stateToId="{to}" duration="{dur}"{ex}>{"".join(conds)}</StateTransition>'
 SM=f'''<StateMachine name="State Machine 1" id="0:7">
 <StateMachineLayer name="Body" id="0:8"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
 <EntryState><StateTransition stateToId="0:60"/></EntryState>
-<AnimationState x="160" y="0" animationId="0:30" id="0:60"><StateTransition stateToId="0:61" duration="150">{cond('true')}</StateTransition></AnimationState>
-<AnimationState x="400" y="0" animationId="0:31" id="0:61"><StateTransition stateToId="0:60" duration="150">{cond('false')}</StateTransition></AnimationState>
+<AnimationState x="160" y="0" animationId="0:30" id="0:60">{tr('0:61',cond('true'))}{tr('0:62',numcond('greaterThan',0.5))}</AnimationState>
+<AnimationState x="400" y="0" animationId="0:31" id="0:61">{tr('0:60',cond('false'))}</AnimationState>
+<AnimationState x="160" y="200" animationId="0:32" id="0:62">{tr('0:63',exit=True)}</AnimationState>
+<AnimationState x="400" y="200" animationId="0:30" id="0:63">{tr('0:61',cond('true'))}{tr('0:60',numcond('lessThanOrEqual',0.5))}</AnimationState>
 </StateMachineLayer>{SWAYL}</StateMachine>
-{SWAYA}<LinearAnimation fps="60" duration="150" loopValue="pingPong" name="breath" id="0:30"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="-10" frame="150" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
-<LinearAnimation fps="60" duration="8" loopValue="pingPong" name="shake" id="0:31"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/><KeyFrameDouble value="5" frame="8" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
+{SWAYA}{ANIMS}
 '''
 VMX=f'''<ViewModel defaultInstanceId="0:41" name="Character" id="0:40">
 <ViewModelPropertyBoolean name="shaking" id="0:44"/><ViewModelPropertyNumber name="eyeX" id="0:45"/><ViewModelPropertyNumber name="eyeY" id="0:46"/><ViewModelPropertyNumber name="eyeOpen" id="0:47"/><ViewModelPropertyNumber name="worryL" id="0:48"/><ViewModelPropertyNumber name="worryR" id="0:49"/><ViewModelPropertyNumber name="happy" id="0:50"/><ViewModelPropertyNumber name="eyeVis" id="0:51"/>
