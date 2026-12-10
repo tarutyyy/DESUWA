@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_PLACEMENT, FACE_BY_EXPRESSION, LOOK_BY_ACTIVITY, placementStyle, valuesFor } from "./stage.ts";
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
-import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, isTeaDebug, stateOf } from "./stageDebug.ts";
+import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, isReadDebug, isTeaDebug, stateOf } from "./stageDebug.ts";
 import type { EngineState } from "./types.ts";
 
 test("表は、コアの動作と表情を過不足なく持つ(型の検査に加えて、実行時にも)", () => {
@@ -94,4 +94,9 @@ test("読書: 読書の動作の間だけ read が true(居眠り・思案のと
   assert.equal(valuesFor(read, true).read, false);
   assert.equal(valuesFor({ mode: "talk", activity: "speaking", expression: "neutral" }, false, true).read, false);
   assert.equal(valuesFor(null, false).read, false);
+});
+
+test("読書のデバッグ画面: #read のときだけ出す", () => {
+  assert.equal(isReadDebug("#read"), true);
+  for (const h of ["", "#", "#tea", "#reading"]) assert.equal(isReadDebug(h), false, h);
 });
