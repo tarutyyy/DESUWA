@@ -52,8 +52,13 @@ def shape(name,mask,hexc,pivot):
     if not cs: return ''
     ps=''.join(path_xml(c,pivot,f'Path{i}') for i,c in enumerate(cs))
     return f'<Shape x="0" y="0" name="{name}" id="{nid()}">{ps}<Fill fillRule="evenOdd" name="Fill"><SolidColor colorValue="FF{hexc}" name="Color"/></Fill></Shape>'
-def node(name,children,pivot=(0,0)):
-    return f'<Node x="{pivot[0]}" y="{pivot[1]}" name="{name}" id="{nid()}">'+'\n'.join(c for c in children if c)+'</Node>'
+IDS={}
+def bind(prop,key): return f'<DataBindContext sourcePathIds="0:40-{VM[prop]}" propertyKey="{key}"/>'
+# ViewModel 0:40 の項目(GUI の CharacterValues に対応。単位は絵の座標)
+VM={'shaking':'0:44','eyeX':'0:45','eyeY':'0:46','eyeOpen':'0:47','worryL':'0:48','worryR':'0:49','happy':'0:50'}
+def node(name,children,pivot=(0,0),extra=''):
+    i=nid(); IDS[name]=i
+    return f'<Node x="{pivot[0]}" y="{pivot[1]}" name="{name}" id="{i}">'+'\n'.join(c for c in children if c)+extra+'</Node>'
 C=G['colors']
 def hairpart(name,mask,pivot,node_pivot=(0,0)):
     e=ext(mask)
@@ -70,8 +75,8 @@ left=node('LeftDrill',[hairpart('Coils',ld,lpiv)],lpiv)
 right=node('RightDrill',[hairpart('Coils',rd,rpiv)],rpiv)
 backhair=node('BackHair',[left,right])
 body=f'<Shape x="{b["cx"]}" y="{b["cy"]}" name="Body" id="{nid()}"><Ellipse width="{2*b["rx"]}" height="{2*b["ry"]}" name="Path"/>{fill(C["body"])}</Shape>'
-def eye(nm,cx): return f'<Shape x="{cx}" y="{e["cy"]}" name="{nm}" id="{nid()}"><Rectangle width="{e["width"]}" height="{e["height"]}" cornerRadiusTL="{e["corner_radius"]}" linkCornerRadius="true" name="Path"/>{fill(C["eye"])}</Shape>'
-eyes=node('Eyes',[eye('LeftEye',e['left_cx']),eye('RightEye',e['right_cx'])])
+def eye(nm,cx,wk): return f'<Shape x="{cx}" y="{e["cy"]}" name="{nm}" id="{nid()}"><Rectangle width="{e["width"]}" height="{e["height"]}" cornerRadiusTL="{e["corner_radius"]}" linkCornerRadius="true" name="Path"/>{fill(C["eye"])}{bind("eyeOpen",17)}{bind(wk,15)}</Shape>'
+eyes=node('Eyes',[eye('LeftEye',e['left_cx'],'worryL'),eye('RightEye',e['right_cx'],'worryR')],extra=bind('eyeX',13)+bind('eyeY',14))
 hp=head&hair&~ah
 hp_ext=ext(hp)&~np.isin(lbl,[SKIN,EYE])
 bpiv=(509,330)
@@ -87,15 +92,29 @@ frontair=node('FrontHair',[ahoge,bangs,basehair])
 shadow=f'<Shape x="{sh["cx"]}" y="{sh["cy"]}" name="GroundShadow" id="{nid()}"><Ellipse width="{2*sh["rx"]}" height="{2*sh["ry"]}" name="Path"/>{fill(C["ground_shadow"])}</Shape>'
 floating=node('FloatingBody',[frontair,eyes,body,backhair])
 character=node('Character',[floating,shadow])
+FB=IDS['FloatingBody']
 OUT=sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else 'rive-project'
 BG='<Fill name="EvalBackground"><SolidColor colorValue="FFFFFFFF" name="Color"/></Fill>' if '--white-bg' in sys.argv else ''
+def cond(v): return f'<TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:40-{VM["shaking"]}" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="{v}"/></TransitionViewModelCondition>'
+SM=f'''<StateMachine name="State Machine 1" id="0:7">
+<StateMachineLayer name="Body" id="0:8"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+<EntryState><StateTransition stateToId="0:60"/></EntryState>
+<AnimationState x="160" y="0" animationId="0:30" id="0:60"><StateTransition stateToId="0:61" duration="150">{cond('true')}</StateTransition></AnimationState>
+<AnimationState x="400" y="0" animationId="0:31" id="0:61"><StateTransition stateToId="0:60" duration="150">{cond('false')}</StateTransition></AnimationState>
+</StateMachineLayer></StateMachine>
+<LinearAnimation fps="60" duration="150" loopValue="pingPong" name="breath" id="0:30"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="-10" frame="150" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
+<LinearAnimation fps="60" duration="8" loopValue="pingPong" name="shake" id="0:31"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/><KeyFrameDouble value="5" frame="8" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
+'''
+VMX=f'''<ViewModel defaultInstanceId="0:41" name="Character" id="0:40">
+<ViewModelPropertyBoolean name="shaking" id="0:44"/><ViewModelPropertyNumber name="eyeX" id="0:45"/><ViewModelPropertyNumber name="eyeY" id="0:46"/><ViewModelPropertyNumber name="eyeOpen" id="0:47"/><ViewModelPropertyNumber name="worryL" id="0:48"/><ViewModelPropertyNumber name="worryR" id="0:49"/><ViewModelPropertyNumber name="happy" id="0:50"/>
+<ViewModelInstance exports="true" name="Default" id="0:41"><ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:44"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:45"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:46"/><ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:47"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:48"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:49"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:50"/></ViewModelInstance></ViewModel>'''
 rml=f'''<Rive version="1" kind="fragment">
-<Artboard defaultStateMachineId="0:7" styleId="0:5" width="1024" height="1024" name="Character" id="0:2">
+<Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:41" styleId="0:5" width="1024" height="1024" name="Character" id="0:2">
 <LayoutComponentStyle name="Artboard Style" id="0:5"/>
 {character}
 {BG}
-<StateMachine name="State Machine 1" id="0:7"><StateMachineLayer name="Layer 1" id="0:8"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/><EntryState/></StateMachineLayer></StateMachine>
-</Artboard>
+{SM}</Artboard>
+{VMX}
 </Rive>
 '''
 open(OUT+'/scene.rml','w').write(rml)

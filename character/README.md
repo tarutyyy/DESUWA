@@ -22,3 +22,10 @@
 - 無料プランのため `.riv` に Rive の透かしが付く(docs/rive-test-guide.md 参照)。
 - 公式 AGENTS.md は「RML をスクリプトで生成しない」と助言するが、本タスクの指示(反復ループ)に従い生成器を使用。Editor 側の編集は再生成で失われる。
 - 反復履歴は `iterations/log.jsonl`(目の最適化)。
+
+## 動かすための受け口(ビューモデル)
+`.riv` は、GUI の値を受け取る `Character` ビューモデルを持つ(状態機械 `State Machine 1`)。
+- `shaking`(真偽): 偽=呼吸、真=小刻みな揺れ(FloatingBody を動かす。影は動かない)
+- `eyeX`, `eyeY`: 目の位置のずれ(絵の座標)/ `eyeOpen`: 目の縦の開き(0〜1)
+- `worryL`, `worryR`: 目の傾き(ラジアン、左右で逆向き)/ `happy`: 受け口だけ(目の弧の形は未実装)
+GUI 側の変換は `gui/src/RiveCharacter.tsx`。`gui/public/character.riv` は `output/character.riv` のコピー(作り直したら、コピーし直す)。
