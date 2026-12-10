@@ -3,6 +3,8 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import type { Mode } from "./types.ts";
 import { DOZE_TEXT, DOZE_TEXT_DEGRADED } from "./doze.ts";
 import { Home } from "./Home.tsx";
+import { PositionGuide } from "./PositionGuide.tsx";
+import { isGuide } from "./positionGuide.ts";
 import { StageDebug } from "./StageDebug.tsx";
 import { isStageDebug } from "./stageDebug.ts";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
@@ -16,7 +18,7 @@ const LINK_TEXT: Record<LinkStatus, string> = { connecting: "接続中…", open
 
 export function App() {
   if (isStageDebug(window.location.hash)) return <StageDebug />; // 開発用: /#stage
-  return <Main />;
+  return <><Main />{isGuide(window.location.hash) && <PositionGuide />}</>; // 開発用: /#guide(入力欄の位置の目安)
 }
 
 function Main() {
