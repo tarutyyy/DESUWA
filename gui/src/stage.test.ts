@@ -85,3 +85,13 @@ test("お茶のデバッグ画面: #tea のときだけ出す", () => {
   assert.equal(isTeaDebug("#tea"), true);
   for (const h of ["", "#", "#stage", "#tea2"]) assert.equal(isTeaDebug(h), false, h);
 });
+
+test("読書: 読書の動作の間だけ read が true(居眠り・思案のときは false)", () => {
+  const read: EngineState = { mode: "idle", activity: "read", expression: "neutral" };
+  assert.equal(valuesFor(read, false).read, true);
+  assert.equal(valuesFor(read, false).tea, false);
+  assert.equal(valuesFor({ ...read, activity: "tea" }, false).read, false);
+  assert.equal(valuesFor(read, true).read, false);
+  assert.equal(valuesFor({ mode: "talk", activity: "speaking", expression: "neutral" }, false, true).read, false);
+  assert.equal(valuesFor(null, false).read, false);
+});

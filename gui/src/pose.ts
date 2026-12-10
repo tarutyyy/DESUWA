@@ -1,6 +1,7 @@
 // 姿勢の層(docs/pose-layer.md)。絵が受け取る値(CharacterValues)から、「いまの姿勢」を毎コマ作る。
 // 画面にも時計にも乱数にも依存しない(update に経過時間を渡し、乱数は作るときに渡す)ので、試験は DOM なしで書ける。
 // 長さの単位は、絵の座標(1024四方)。角度はラジアン。数値は Rive 版(character/)に合わせてある。
+import { BOOK_OPEN, BOOK_ORIGIN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
 export const COIL_NAMES = ["LeftCoil01", "LeftCoil02", "LeftCoil03", "RightCoil01", "RightCoil02", "RightCoil03"] as const;
@@ -18,6 +19,16 @@ export type Pose = {
   sway: Record<SwayName, number>; // 揺れの角度
   murmur: boolean; // お茶を飲み終えて、つぶやく間(吹き出しは、画面の側が出す。言葉は bubbleView.ts)
   tea: TeaPose | null; // お茶のカップ一式。出ていないときは null
+  reading: ReadPose | null; // 読書のローネットと本。出ていないときは null
+};
+
+// 読書のローネットと本の姿勢(絵の座標)。形は ReadingSet.tsx と readingBook.ts。
+export type ReadPose = {
+  lorgnetteVis: number; lorgnetteX: number; lorgnetteY: number; // ローネットの濃さと、位置のずれ(目・体と一緒に動く)
+  bookVis: number; bookX: number; bookY: number; // 本の濃さと、背の位置
+  open: number; // 表紙と背表紙のなす角(度)。0 = 閉じている
+  flip: number | null; // めくっている 1 枚の位置(0〜1)。めくっていないときは null
+  time: number; // 一連の経過時間(秒)。開発用の表示に使う
 };
 
 // お茶のカップ一式の姿勢(絵の座標。角度はラジアン)。形は TeaSet.tsx。
@@ -65,6 +76,16 @@ const TEA_TILT = (-13 * Math.PI) / 180; // 飲むときの最大の傾き(左へ
 const TEA_RISE = 26; // 飲むとき、上へ(px)
 const TEA_SHRINK = 0.08; // 飲むとき、小さく(割合)。上へ・小さくで、少し遠ざかる(遠近感)
 const TEA_SCALE = 1.3; // 基準の大きさ
+// 読書の一連の動きの時刻表(秒)。モック docs/mock/reading-book.html と同じ。ローネット → 閉じた本が現れる → 開く(目は本へ)→ 1 ページめくる → 閉じる → 本・ローネットが消える
+const READ_LORGNETTE_IN: [number, number] = [0.1, 0.9], READ_LORGNETTE_OUT: [number, number] = [9.9, 10.7];
+const READ_BOOK_IN: [number, number] = [1.0, 1.8], READ_BOOK_OUT: [number, number] = [8.9, 9.7];
+const READ_OPEN: [number, number] = [2.2, 3.6], READ_CLOSE: [number, number] = [7.4, 8.6];
+const READ_FLIP: [number, number] = [5.0, 6.2];
+const READ_LOOK_IN: [number, number] = [1.6, 2.4], READ_LOOK_OUT: [number, number] = [8.0, 8.8]; // 視線を、正面から本へ / 本から正面へ
+const READ_LEN = READ_LORGNETTE_OUT[1];
+const READ_ABORT = 0.4; // 読書が途中で終わったとき、しまう時間
+const READ_LORGNETTE_RISE = 46, READ_LORGNETTE_SINK = 30; // ローネットは、下から上がって現れ、下がって消える(px)
+const READ_BOOK_RISE = 34, READ_BOOK_SINK = 18; // 本も同じ(px)
 const BLINK_CLOSED = 0.13; // 秒
 const BLINK_MIN = 2;
 const BLINK_SPAN = 4; // 間隔は 2〜6 秒
@@ -101,6 +122,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
   let blank = 0; // 何も出ない状態の経過
   let seq: number | null = null; // お茶の一連の経過時間。null = 始まっていない
   let abort = 0; // お茶が途中で終わったときの、しまう進み(0〜1)
+  let rseq: number | null = null; // 読書の一連の経過時間。null = 始まっていない
+  let rabort = 0; // 読書が途中で終わったときの、しまう進み
 
   return {
     update(rawDt, v) {
@@ -112,10 +135,17 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       // お茶の一連: お茶の動作に入ると始まり、1回だけ流れる。動作が替わったら、カップをしまう。「動きを減らす」では出さない
       if (!reduced && v.tea) { if (seq === null) seq = 0; abort = 0; seq = Math.min(seq + dt, TEA_LEN + 1); }
       else if (seq !== null) { abort += dt / TEA_ABORT; if (abort >= 1) { seq = null; abort = 0; } }
+      // 読書の一連: お茶と同じ仕組み(1 回だけ。動作が替わったらしまう。「動きを減らす」では出さない)
+      if (!reduced && v.read) { if (rseq === null) rseq = 0; rabort = 0; rseq = Math.min(rseq + dt, READ_LEN + 1); }
+      else if (rseq !== null) { rabort += dt / READ_ABORT; if (rabort >= 1) { rseq = null; rabort = 0; } }
+      const readOn = rseq !== null && v.read;
       const teaOn = seq !== null && v.tea;
       const teaKind: EyeKind | null = !teaOn || seq === null || seq < TEA_EYE_CLOSE || seq >= TEA_EYE_OPEN ? null : seq < TEA_EYE_HAPPY ? "closed" : "happy";
       const lookW = teaOn && seq !== null ? ease5(seg(seq, TEA_LOOK)) * (1 - ease5(seg(seq, [TEA_LEN, TEA_LEN + 1]))) : 0;
-      const tx = v.lookX * LOOK_X * (1 - lookW), ty = v.lookY * LOOK_Y * (1 - lookW), tw = v.worry * WORRY_RAD, th = v.happy;
+      // 読書: 本が出てくるまでと、本を閉じてからは、正面を見る。本があるあいだだけ、右下の本を見る
+      const readFront = readOn && rseq !== null ? 1 - ease5(seg(rseq, READ_LOOK_IN)) * (1 - ease5(seg(rseq, READ_LOOK_OUT))) : 0;
+      const front = Math.max(lookW, readFront);
+      const tx = v.lookX * LOOK_X * (1 - front), ty = v.lookY * LOOK_Y * (1 - front), tw = v.worry * WORRY_RAD, th = v.happy;
       const target: EyeKind = teaKind ?? (v.happy > 0.5 ? "happy" : v.eyeOpen < 0.5 ? "closed" : "open");
       const to = blinking ? MIN_OPEN : Math.max(v.eyeOpen, MIN_OPEN);
       if (shown === null) shown = target;
@@ -170,8 +200,25 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           steam: 0.9 * (1 - ease5(seg(tf, [0, 0.3]))), time: seq,
         };
       }
+      // 読書のローネットと本
+      let reading: ReadPose | null = null;
+      if (rseq !== null && rseq < READ_LEN) {
+        const gIn = ease5(seg(rseq, READ_LORGNETTE_IN)), gOut = 1 - ease5(seg(rseq, READ_LORGNETTE_OUT));
+        const bIn = ease5(seg(rseq, READ_BOOK_IN)), bOut = 1 - ease5(seg(rseq, READ_BOOK_OUT));
+        const open = ease5(seg(rseq, READ_OPEN)) - ease5(seg(rseq, READ_CLOSE)); // 0 = 閉じる / 1 = 開く
+        const f = seg(rseq, READ_FLIP);
+        reading = {
+          lorgnetteVis: Math.min(gIn, gOut) * (1 - rabort),
+          lorgnetteX: eyeX + bodyX, lorgnetteY: eyeY + bodyY + READ_LORGNETTE_RISE * (1 - gIn) + READ_LORGNETTE_SINK * (1 - gOut), // 目と一緒に動く(視線も、体の呼吸も)
+          bookVis: Math.min(bIn, bOut) * (1 - rabort),
+          bookX: BOOK_ORIGIN[0], bookY: BOOK_ORIGIN[1] + READ_BOOK_RISE * (1 - bIn) + READ_BOOK_SINK * (1 - bOut) + Math.sin(t * 2) * 4,
+          open: open * BOOK_OPEN,
+          flip: f > 0 && f < 1 && open > 0.99 ? lerp(0.08, 0.92, ease5(f)) : null,
+          time: rseq,
+        };
+      }
       return {
-        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea,
+        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading,
         murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
@@ -145,4 +145,51 @@ test("お茶: 飲み終えて笑顔になってから、フェードアウトの
 test("お茶: 途中で別の動作になったら、つぶやかない", () => {
   const r = run((t) => ({ ...base, tea: t < 8.2 }), 10);
   assert.ok(r.filter((x) => x.t > 8.8).every((x) => !x.p.murmur));
+});
+
+// ---- 読書 ----
+const readOn = { ...base, read: true, lookX: 0.6, lookY: 0.4 }; // 読書の動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("読書: ローネットが現れ、閉じた本が現れ、表紙が開き、1ページめくり、閉じて、消える(1回だけ)", () => {
+  const r = run(() => readOn, 13);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.reading;
+  assert.ok(at(0.01)!.lorgnetteVis < 0.05 && at(0.01)!.bookVis < 0.001); // 始まりは、ほぼ見えない
+  assert.ok(at(1.2)!.lorgnetteVis > 0.99 && at(1.2)!.bookVis > 0 && at(1.2)!.bookVis < 1); // ローネット → 本が現れ始める
+  assert.equal(at(2.0)!.open, 0); // 現れたときは、閉じている
+  assert.ok(at(1.9)!.bookVis > 0.99);
+  assert.ok(at(4.0)!.open > 89.9 && at(4.0)!.flip === null); // 開いた
+  const turn = at(5.6)!;
+  assert.ok(turn.flip !== null && turn.flip > 0.08 && turn.flip < 0.92); // めくっている
+  assert.equal(at(6.5)!.flip, null);
+  assert.ok(at(9.0)!.open === 0 && at(9.3)!.bookVis < 0.9 && at(9.3)!.bookVis > 0); // 閉じて、本が消えていく
+  assert.ok(at(10.3)!.bookVis === 0 && at(10.3)!.lorgnetteVis < 0.6); // ローネットも消えていく
+  assert.equal(at(11.5), null); // 退場したあとは、出ない
+  assert.equal(at(12.9), null); // 繰り返さない
+});
+
+test("読書: 目は、本が出るまでと、閉じてからは正面。本を見ている間だけ、右下を見る。ローネットは目と一緒に動く", () => {
+  const r = run(() => readOn, 12);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p;
+  assert.ok(Math.abs(at(1.0).eyeX) < 1 && Math.abs(at(1.0).eyeY) < 1);
+  assert.ok(at(4.0).eyeX > 15 && at(4.0).eyeY > 7); // 右下の本
+  assert.ok(Math.abs(at(9.5).eyeX) < 1 && Math.abs(at(9.5).eyeY) < 1); // 正面へ戻る
+  for (const s of [1.0, 4.0, 9.5]) { const p = at(s); assert.ok(Math.abs(p.reading!.lorgnetteX - (p.eyeX + p.bodyX)) < 1e-9 && p.reading!.lorgnetteY >= p.eyeY + p.bodyY - 1e-9); }
+  assert.ok(at(4.0).reading!.lorgnetteY === at(4.0).eyeY + at(4.0).bodyY); // 収まったあとは、上下のずれも、目と同じ
+});
+
+test("読書: 目の種類は替えない(閉じない・笑顔にならない)", () => {
+  const r = run(() => readOn, 11);
+  assert.ok(r.every((x) => x.p.eyeVis > 0.99 && x.p.happy === 0));
+});
+
+test("読書: 途中で別の動作になったら、本とローネットをしまい、視線も値どおりに戻る", () => {
+  const r = run((t) => (t < 5 ? readOn : base), 7);
+  assert.ok(r.find((x) => x.t >= 4.9)!.p.reading !== null);
+  assert.equal(r.find((x) => x.t >= 5.6)!.p.reading, null);
+  const last = r[r.length - 1]!.p;
+  assert.ok(Math.abs(last.eyeX) < 0.5 && Math.abs(last.eyeY) < 0.5);
+});
+
+test("読書: 『動きを減らす』では、本もローネットも出さない", () => {
+  const r = run(() => readOn, 6, { random: noRandom, reducedMotion: true });
+  assert.ok(r.every((x) => x.p.reading === null));
 });

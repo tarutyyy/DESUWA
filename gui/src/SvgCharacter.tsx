@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { ART } from "./characterArt.ts";
 import type { ArtItem, ArtNode } from "./characterArt.ts";
+import { ReadingSet } from "./ReadingSet.tsx";
+import { bookMarkup } from "./readingBook.ts";
 import { TeaSet } from "./TeaSet.tsx";
 import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
 import type { Pose } from "./pose.ts";
@@ -39,6 +41,8 @@ function draw(item: ArtItem): ReactNode {
 }
 const TREE = draw(ART as ArtNode);
 
+const bookKey = new WeakMap<Element, string>(); // 本の絵を、開き・めくりが変わったときだけ入れ替える
+
 function apply(els: Map<string, Element>, p: Pose) {
   const set = (name: string, attr: string, v: string) => els.get(name)?.setAttribute(attr, v);
   const fb = at("FloatingBody"); set("FloatingBody", "transform", `translate(${num(fb.x + p.bodyX)} ${num(fb.y + p.bodyY)})`);
@@ -56,6 +60,16 @@ function apply(els: Map<string, Element>, p: Pose) {
     set("TeaSaucer", "transform", `translate(${num(tea.saucerX)} ${num(tea.saucerY)}) scale(${num(tea.saucerScale)})`);
     set("TeaCup", "transform", `translate(${num(tea.cupX)} ${num(tea.cupY)}) rotate(${num(deg(tea.cupTilt))}) scale(${num(tea.cupScale)})`);
     set("TeaSteam", "opacity", num(tea.steam));
+  }
+  const rd = p.reading;
+  set("ReadLorgnette", "opacity", num(rd?.lorgnetteVis ?? 0));
+  set("ReadBook", "opacity", num(rd?.bookVis ?? 0));
+  if (rd) {
+    set("ReadLorgnette", "transform", `translate(${num(rd.lorgnetteX)} ${num(rd.lorgnetteY)})`);
+    set("ReadBook", "transform", `translate(${num(rd.bookX)} ${num(rd.bookY)})`);
+    const body = els.get("ReadBookBody");
+    const key = `${Math.round(rd.open * 2)}|${rd.flip === null ? "-" : Math.round(rd.flip * 100)}`;
+    if (body && rd.bookVis > 0 && bookKey.get(body) !== key) { bookKey.set(body, key); body.innerHTML = bookMarkup(Math.round(rd.open * 2) / 2, rd.flip === null ? null : Math.round(rd.flip * 100) / 100); }
   }
   for (const name of SWAY_NAMES) { const b = at(name); set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(p.sway[name]))})`); }
 }
@@ -90,5 +104,5 @@ export function SvgCharacter({ values, clock, onFrame }: { values: CharacterValu
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /></svg>;
+  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /><ReadingSet /></svg>;
 }
