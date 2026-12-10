@@ -23,6 +23,12 @@
 - 公式 AGENTS.md は「RML をスクリプトで生成しない」と助言するが、本タスクの指示(反復ループ)に従い生成器を使用。Editor 側の編集は再生成で失われる。
 - 反復履歴は `iterations/log.jsonl`(目の最適化)。
 
+## 画面での使われ方
+画面(`gui/`)は、Rive のファイルを読まない。`sh scripts/build.sh` が `scene.rml` から SVG の形を書き出し(`output/character.svg`、`gui/src/characterArt.ts`)、同じ採点を SVG にも当てる。
+動き(呼吸・揺れ・跳ね・揺れ・まばたき・目の動き)は、`gui/src/pose.ts`(姿勢の層、設計は `docs/pose-layer.md`)が作る。
+`output/character.riv` は、Rive のエディタで開くための形として残してある(画面では使わない。無料プランのため透かしが付く)。
+下の「受け口」は、`.riv` の中の仕組みの記録。数値(揺れ幅、周期など)は pose.ts と同じ値にしてある。
+
 ## 動かすための受け口(ビューモデル)
 `.riv` は、GUI の値を受け取る `Character` ビューモデルを持つ(状態機械 `State Machine 1`)。
 - `shaking`(真偽): 偽=呼吸(ふわふわ浮く。影は体が上がると小さくなる)、真=小刻みな揺れ。`happy` が 0.5 を超えると、呼吸から1回だけ2度はねる(揺れている間ははねない)

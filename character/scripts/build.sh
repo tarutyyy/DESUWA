@@ -14,5 +14,4 @@ $PY -m pytest -q tests
 $PY scripts/export_svg.py output/character.svg --ts ../gui/src/characterArt.ts
 rsvg-convert -w 1024 -h 1024 -b white output/character.svg -o output/preview_svg.png
 $PY scripts/evaluate.py output/preview_svg.png --out output/metrics_svg.json > /dev/null
-cp output/character.riv ../gui/public/character.riv
-echo "OK: 採点を通過(Rive 版・SVG 版)。gui/public/character.riv と gui/src/characterArt.ts を更新した"
+echo "OK: 採点を通過(Rive 版・SVG 版)。gui/src/characterArt.ts を更新した"

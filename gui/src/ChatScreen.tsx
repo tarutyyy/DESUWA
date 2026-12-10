@@ -5,7 +5,7 @@ import { countChars, shouldSendOnKey } from "./chatInput.ts";
 import type { ChatApi } from "./useChat.ts";
 import type { StateMessage } from "./labels.ts";
 import { ACTIVITY_LABELS, labelOf } from "./labels.ts";
-import { RiveCharacter } from "./RiveCharacter.tsx";
+import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { MINI_PLACEMENT } from "./stage.ts";
 
@@ -40,7 +40,7 @@ export function ChatScreen({ chat, state, dozing, linkText, onHome }: { chat: Ch
   return (
     <section className="screen chat-screen" aria-label="チャット画面">
       <header className="chat-head">
-        <div className="chat-mini"><Stage character={RiveCharacter} state={state} dozing={dozing} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
+        <div className="chat-mini"><Stage character={SvgCharacter} state={state} dozing={dozing} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
         <div className="chat-status">
           <strong>{dozing ? linkText : ""}</strong>
           <span className="link" role="status">{dozing ? "" : linkText}</span>

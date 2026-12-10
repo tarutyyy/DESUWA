@@ -1,0 +1,72 @@
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
+import { ART } from "./characterArt.ts";
+import type { ArtItem, ArtNode } from "./characterArt.ts";
+import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
+import type { Pose } from "./pose.ts";
+import type { CharacterValues } from "./stage.ts";
+
+// お嬢様の絵(SVG)。形は characterArt.ts(character/ から生成)、動きは pose.ts が毎コマ作る姿勢。
+// 姿勢は、React の描き直しを通さず、各部品の transform / opacity へ直接書く(毎コマ描き直さない)。
+const deg = (rad: number) => (rad * 180) / Math.PI;
+const num = (x: number) => String(Math.round(x * 100) / 100);
+
+const BASE = new Map<string, { x: number; y: number }>(); // 各部品の、静止の位置
+(function collect(n: ArtItem) { BASE.set(n.name, { x: n.x, y: n.y }); if (n.t === "node") n.children.forEach(collect); })(ART);
+const at = (name: string) => BASE.get(name) ?? { x: 0, y: 0 };
+
+function draw(item: ArtItem): ReactNode {
+  const t = `translate(${num(item.x)} ${num(item.y)})`;
+  if (item.t === "node") {
+    // Rive は「先に書いたものが手前」。SVG は後に書いたものが手前なので、逆順に並べる
+    return <g key={item.name} data-n={item.name} transform={t}>{[...item.children].reverse().map(draw)}</g>;
+  }
+  const paint = {
+    fill: item.fill ?? "none", fillOpacity: item.fillOpacity, fillRule: item.evenodd ? ("evenodd" as const) : undefined,
+    stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinecap: item.cap as "round" | undefined, strokeLinejoin: item.join as "round" | undefined,
+    opacity: item.opacity,
+  };
+  const common = { key: item.name, "data-n": item.name, transform: t, ...paint };
+  if (item.d) return <path {...common} d={item.d} />;
+  if (item.ellipse) return <ellipse {...common} rx={item.ellipse[0]} ry={item.ellipse[1]} />;
+  const [w, h, r] = item.rect ?? [0, 0, 0];
+  return <rect {...common} x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />;
+}
+const TREE = draw(ART as ArtNode);
+
+function apply(els: Map<string, Element>, p: Pose) {
+  const set = (name: string, attr: string, v: string) => els.get(name)?.setAttribute(attr, v);
+  const fb = at("FloatingBody"); set("FloatingBody", "transform", `translate(${num(fb.x + p.bodyX)} ${num(fb.y + p.bodyY)})`);
+  const sh = at("GroundShadow"); set("GroundShadow", "transform", `translate(${num(sh.x)} ${num(sh.y)}) scale(${num(p.shadowScale)})`);
+  set("Eyes", "transform", `translate(${num(p.eyeX)} ${num(p.eyeY)})`);
+  for (const [name, w] of [["LeftEye", p.worryL], ["RightEye", p.worryR]] as const) {
+    const b = at(name);
+    set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(w))}) scale(1 ${num(p.eyeOpen)})`);
+    set(name, "opacity", num(p.eyeVis));
+  }
+  set("LeftEyeHappy", "opacity", num(p.happy)); set("RightEyeHappy", "opacity", num(p.happy));
+  for (const name of SWAY_NAMES) { const b = at(name); set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(p.sway[name]))})`); }
+}
+
+export function SvgCharacter({ values }: { values: CharacterValues }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const latest = useRef(values);
+  latest.current = values;
+
+  useEffect(() => {
+    const root = svg.current;
+    if (!root) return;
+    const els = new Map<string, Element>();
+    root.querySelectorAll("[data-n]").forEach((e) => els.set(e.getAttribute("data-n")!, e));
+    const engine = createPoseEngine({ reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+    let last = performance.now();
+    let raf = requestAnimationFrame(function frame(now) {
+      apply(els, engine.update((now - last) / 1000, latest.current));
+      last = now;
+      raf = requestAnimationFrame(frame);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}</svg>;
+}

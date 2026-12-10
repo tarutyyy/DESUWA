@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { StateMessage } from "./labels.ts";
 import { bubbleKey, bubbleLine, hideDelay, latestReply, TAP_HINT } from "./bubbleView.ts";
-import { RiveCharacter } from "./RiveCharacter.tsx";
+import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { HOME_PLACEMENT } from "./stage.ts";
 import type { ChatApi } from "./useChat.ts";
@@ -54,7 +54,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat }: { chat: Ch
         <button type="button" className="screen-btn" onClick={onChat}>チャット画面へ</button>
       </div>
       <div className="home-stage">
-        <Stage character={RiveCharacter} state={state} dozing={dozing} variant="bare" size={280} placement={HOME_PLACEMENT} />
+        <Stage character={SvgCharacter} state={state} dozing={dozing} variant="bare" size={280} placement={HOME_PLACEMENT} />
         <button type="button" className="home-touch" onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
