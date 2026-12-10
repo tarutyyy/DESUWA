@@ -103,7 +103,7 @@ def sway(aid,oid,name,amp,frames):
 def swaylayer(lid,sid,aid,name):
     return f'<StateMachineLayer name="{name}" id="{lid}"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/><EntryState><StateTransition stateToId="{sid}"/></EntryState><AnimationState x="160" y="0" animationId="{aid}" id="{sid}"/></StateMachineLayer>'
 # 揺れ(回転、ラジアン)。軸は各部品のノードの原点=根もと。左右でずらして、同じ周期で揃わないようにする
-SWAYS=[('0:70','0:71','0:72','SwayLeftDrill','LeftDrill',0.035,260),('0:73','0:74','0:75','SwayRightDrill','RightDrill',0.035,310)]
+SWAYS=[('0:70','0:71','0:72','SwayLeftDrill','LeftDrill',0.035,260),('0:73','0:74','0:75','SwayRightDrill','RightDrill',0.035,310),('0:76','0:77','0:78','SwayAhoge','Ahoge',0.09,200)]
 SWAYL=''.join(swaylayer(l,st,an,n) for l,st,an,n,o,a,f in SWAYS)
 SWAYA=''.join(sway(an,IDS[o],n,a,f) for l,st,an,n,o,a,f in SWAYS)
 SM=f'''<StateMachine name="State Machine 1" id="0:7">
