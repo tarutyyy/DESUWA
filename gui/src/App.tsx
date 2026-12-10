@@ -3,9 +3,10 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import type { Mode } from "./types.ts";
 import { DOZE_TEXT, DOZE_TEXT_DEGRADED } from "./doze.ts";
 import { Home } from "./Home.tsx";
-import { CharacterLimits } from "./CharacterLimits.tsx";
+// 調査盤(お嬢様の上下の限界の調査)は、調査を終えたので、無効にしてある(再開するときは、下の「調査盤」のコメントを外す)。
+// import { CharacterLimits } from "./CharacterLimits.tsx";
 import { ViewportDebug } from "./ViewportDebug.tsx";
-import { clampFeet } from "./limits.ts";
+// import { clampFeet } from "./limits.ts";
 import { StageDebug } from "./StageDebug.tsx";
 import { isStageDebug } from "./stageDebug.ts";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
@@ -63,23 +64,24 @@ function Main() {
   }, [mode, screen]);
 
   // 開発用の調査(お嬢様の上下の限界)。「調査」ボタンで出し入れし、足もとの高さ(下端から px)は覚えておく
-  const [limits, setLimits] = useState(() => { try { return localStorage.getItem("desuwa.limits") === "1"; } catch { return false; } });
-  const [feet, setFeet] = useState<number | null>(() => { try { const v = localStorage.getItem("desuwa.feet"); return v === null ? null : clampFeet(v, window.innerHeight); } catch { return null; } });
-  const toggleLimits = () => setLimits((on) => { try { localStorage.setItem("desuwa.limits", on ? "0" : "1"); } catch { /* 覚えられなくてもよい */ } return !on; });
+  // ---- 調査盤(無効)。再開するときは、この塊と、下の 2 か所(描画の <CharacterLimits> と「調査」ボタン、Home の feetPx)のコメントを外す ----
+  // const [limits, setLimits] = useState(() => { try { return localStorage.getItem("desuwa.limits") === "1"; } catch { return false; } });
+  // const [feet, setFeet] = useState<number | null>(() => { try { const v = localStorage.getItem("desuwa.feet"); return v === null ? null : clampFeet(v, window.innerHeight); } catch { return null; } });
+  // const toggleLimits = () => setLimits((on) => { try { localStorage.setItem("desuwa.limits", on ? "0" : "1"); } catch { /* 覚えられなくてもよい */ } return !on; });
   const [vpOn, setVpOn] = useState(() => { try { return localStorage.getItem("desuwa.vp") === "1"; } catch { return false; } });
   const toggleVp = () => setVpOn((on) => { try { localStorage.setItem("desuwa.vp", on ? "0" : "1"); } catch { /* 覚えられなくてもよい */ } return !on; });
-  const changeFeet = (n: number | null) => { setFeet(n); try { if (n === null) localStorage.removeItem("desuwa.feet"); else localStorage.setItem("desuwa.feet", String(n)); } catch { /* 同上 */ } };
+  // const changeFeet = (n: number | null) => { setFeet(n); try { if (n === null) localStorage.removeItem("desuwa.feet"); else localStorage.setItem("desuwa.feet", String(n)); } catch { /* 同上 */ } };
   const go = (s: Screen) => { touch(); setScreen(s); };
   const linkText = core.lineDozing ? DOZE_TEXT : core.dozing ? DOZE_TEXT_DEGRADED : core.status === "open" ? LINK_TEXT.open : LINK_TEXT.connecting;
 
   return (
     <main className="app" data-screen={screen}>
-      {screen === "home" && limits && <CharacterLimits feet={feet} onFeet={changeFeet} />}
+      {/* 調査盤(無効): {screen === "home" && limits && <CharacterLimits feet={feet} onFeet={changeFeet} />} */}
       {vpOn && <ViewportDebug />}
       <button type="button" className="vp-toggle" aria-pressed={vpOn} onClick={toggleVp}>枠</button>
-      <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button>
+      {/* 調査盤の「調査」ボタン(無効): <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button> */}
       {screen === "home"
-        ? <Home chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} feetPx={limits ? feet : null} />
+        ? <Home chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
         : <ChatScreen chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} onHome={() => go("home")} />}
     </main>
   );
