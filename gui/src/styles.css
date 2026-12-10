@@ -73,7 +73,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .room { position: absolute; left: 0; top: 0; width: 100%; height: var(--scene-h); }
 .pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
 @keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
-.home-top { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.home-top { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .chip-link { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 12px; font-size: 0.8125rem; }
 .chip-link[data-dozing="true"] { color: #ffe7b0; }
 .home-stage { position: absolute; left: 0; right: 0; top: 0; height: var(--scene-h); }
