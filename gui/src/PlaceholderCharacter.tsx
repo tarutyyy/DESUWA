@@ -1,3 +1,4 @@
+import { HairFront } from "./Hair.tsx";
 import type { CharacterValues } from "./stage.ts";
 
 // 仮の絵(球体と、黒一色の2つの目)。Rive の絵ができたら、同じ値(CharacterValues)を受け取る RiveCharacter に差し替える。
@@ -17,6 +18,7 @@ export function PlaceholderCharacter({ values }: { values: CharacterValues }) {
       <ellipse cx="100" cy="186" rx="62" ry="8" fill="rgba(0,0,0,.28)" />
       <g className="body">
         <circle cx="100" cy="110" r="72" fill="#f4e9dc" />
+        <HairFront />
         <g className="blink">{eye(74, -1)}{eye(126, 1)}</g>
       </g>
     </svg>
