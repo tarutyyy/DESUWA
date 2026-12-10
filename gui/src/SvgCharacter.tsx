@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { ART } from "./characterArt.ts";
 import type { ArtItem, ArtNode } from "./characterArt.ts";
 import { ReadingSet } from "./ReadingSet.tsx";
-import { bookMarkup } from "./readingBook.ts";
+import { BOOK_OPEN, bookMarkup, bookOrigin, DEFAULT_SHAPE } from "./readingBook.ts";
+import type { BookShape } from "./readingBook.ts";
 import { TeaSet } from "./TeaSet.tsx";
 import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
 import type { Pose } from "./pose.ts";
@@ -43,7 +44,7 @@ const TREE = draw(ART as ArtNode);
 
 const bookKey = new WeakMap<Element, string>(); // 本の絵を、開き・めくりが変わったときだけ入れ替える
 
-function apply(els: Map<string, Element>, p: Pose) {
+function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
   const set = (name: string, attr: string, v: string) => els.get(name)?.setAttribute(attr, v);
   const fb = at("FloatingBody"); set("FloatingBody", "transform", `translate(${num(fb.x + p.bodyX)} ${num(fb.y + p.bodyY)})`);
   const sh = at("GroundShadow"); set("GroundShadow", "transform", `translate(${num(sh.x)} ${num(sh.y)}) scale(${num(p.shadowScale)})`);
@@ -66,23 +67,26 @@ function apply(els: Map<string, Element>, p: Pose) {
   set("ReadBook", "opacity", num(rd?.bookVis ?? 0));
   if (rd) {
     set("ReadLorgnette", "transform", `translate(${num(rd.lorgnetteX)} ${num(rd.lorgnetteY)})`);
-    set("ReadBook", "transform", `translate(${num(rd.bookX)} ${num(rd.bookY)})`);
+    const [ox, oy] = bookOrigin(shape);
+    set("ReadBook", "transform", `translate(${num(ox)} ${num(oy + rd.bookDy)})`);
     const body = els.get("ReadBookBody");
-    const key = `${Math.round(rd.open * 2)}|${rd.flip === null ? "-" : Math.round(rd.flip * 100)}`;
-    if (body && rd.bookVis > 0 && bookKey.get(body) !== key) { bookKey.set(body, key); body.innerHTML = bookMarkup(Math.round(rd.open * 2) / 2, rd.flip === null ? null : Math.round(rd.flip * 100) / 100); }
+    const openDeg = Math.round((rd.open / BOOK_OPEN) * shape.open * 2) / 2, flip = rd.flip === null ? null : Math.round(rd.flip * 100) / 100;
+    const key = `${openDeg}|${flip}|${shape === DEFAULT_SHAPE ? "" : JSON.stringify(shape)}`;
+    if (body && rd.bookVis > 0 && bookKey.get(body) !== key) { bookKey.set(body, key); body.innerHTML = bookMarkup(openDeg, flip, shape); }
   }
   for (const name of SWAY_NAMES) { const b = at(name); set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(p.sway[name]))})`); }
 }
 
-// 開発用の時間の操作(お茶のデバッグ画面が使う)。本番は渡さない。speed は時間の倍率、paused で止める、advance は、いますぐ進める秒数(1回ぶん)。
+// 開発用の時間の操作(お茶・読書のデバッグ画面が使う)。本番は渡さない。speed は時間の倍率、paused で止める、advance は、いますぐ進める秒数(1回ぶん)。
 export type Clock = { paused: boolean; speed: number; advance: number };
 
-export function SvgCharacter({ values, clock, onFrame }: { values: CharacterValues; clock?: Clock; onFrame?: (p: Pose) => void }) {
+export function SvgCharacter({ values, clock, onFrame, bookShape }: { values: CharacterValues; clock?: Clock; onFrame?: (p: Pose) => void; bookShape?: BookShape }) {
   const svg = useRef<SVGSVGElement>(null);
   const latest = useRef(values);
   latest.current = values;
   const clockRef = useRef(clock); clockRef.current = clock;
   const frameRef = useRef(onFrame); frameRef.current = onFrame;
+  const shapeRef = useRef(bookShape ?? DEFAULT_SHAPE); shapeRef.current = bookShape ?? DEFAULT_SHAPE; // 本の形・置き場所(開発用のつまみ。本番は渡さない)
 
   useEffect(() => {
     const root = svg.current;
@@ -97,7 +101,7 @@ export function SvgCharacter({ values, clock, onFrame }: { values: CharacterValu
       last = now;
       if (c && c.advance > 0) { for (let a = c.advance; a > 0; a -= 1 / 60) engine.update(Math.min(1 / 60, a), latest.current); c.advance = 0; }
       const pose = engine.update(c ? (c.paused ? 0 : real * c.speed) : real, latest.current);
-      apply(els, pose);
+      apply(els, pose, shapeRef.current);
       frameRef.current?.(pose);
       raf = requestAnimationFrame(frame);
     });

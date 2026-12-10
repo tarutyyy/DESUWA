@@ -1,7 +1,7 @@
 // 姿勢の層(docs/pose-layer.md)。絵が受け取る値(CharacterValues)から、「いまの姿勢」を毎コマ作る。
 // 画面にも時計にも乱数にも依存しない(update に経過時間を渡し、乱数は作るときに渡す)ので、試験は DOM なしで書ける。
 // 長さの単位は、絵の座標(1024四方)。角度はラジアン。数値は Rive 版(character/)に合わせてある。
-import { BOOK_OPEN, BOOK_ORIGIN } from "./readingBook.ts";
+import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
 export const COIL_NAMES = ["LeftCoil01", "LeftCoil02", "LeftCoil03", "RightCoil01", "RightCoil02", "RightCoil03"] as const;
@@ -25,7 +25,7 @@ export type Pose = {
 // 読書のローネットと本の姿勢(絵の座標)。形は ReadingSet.tsx と readingBook.ts。
 export type ReadPose = {
   lorgnetteVis: number; lorgnetteX: number; lorgnetteY: number; // ローネットの濃さと、位置のずれ(目・体と一緒に動く)
-  bookVis: number; bookX: number; bookY: number; // 本の濃さと、背の位置
+  bookVis: number; bookDy: number; // 本の濃さと、置き場所(readingBook.ts の bookOrigin)からの上下のずれ(現れる・消えるときの上下と、浮かぶゆらぎ)
   open: number; // 表紙と背表紙のなす角(度)。0 = 閉じている
   flip: number | null; // めくっている 1 枚の位置(0〜1)。めくっていないときは null
   time: number; // 一連の経過時間(秒)。開発用の表示に使う
@@ -211,7 +211,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           lorgnetteVis: Math.min(gIn, gOut) * (1 - rabort),
           lorgnetteX: eyeX + bodyX, lorgnetteY: eyeY + bodyY + READ_LORGNETTE_RISE * (1 - gIn) + READ_LORGNETTE_SINK * (1 - gOut), // 目と一緒に動く(視線も、体の呼吸も)
           bookVis: Math.min(bIn, bOut) * (1 - rabort),
-          bookX: BOOK_ORIGIN[0], bookY: BOOK_ORIGIN[1] + READ_BOOK_RISE * (1 - bIn) + READ_BOOK_SINK * (1 - bOut) + Math.sin(t * 2) * 4,
+          bookDy: READ_BOOK_RISE * (1 - bIn) + READ_BOOK_SINK * (1 - bOut) + Math.sin(t * 2) * 4,
           open: open * BOOK_OPEN,
           flip: f > 0 && f < 1 && open > 0.99 ? lerp(0.08, 0.92, ease5(f)) : null,
           time: rseq,

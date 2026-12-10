@@ -56,7 +56,7 @@ export function ReadDebug() {
       </fieldset>
       <p>一連の経過: {t === null ? "(本・ローネット無し)" : `${fmt(t)} 秒 / 10.7 秒`}</p>
       <pre aria-label="いまの姿勢">{shown ? JSON.stringify({
-        reading: shown.reading && { ローネット濃さ: fmt(shown.reading.lorgnetteVis), ローネットx: fmt(shown.reading.lorgnetteX), ローネットy: fmt(shown.reading.lorgnetteY), 本の濃さ: fmt(shown.reading.bookVis), 本y: fmt(shown.reading.bookY), 開き度: fmt(shown.reading.open), めくり: shown.reading.flip === null ? "-" : fmt(shown.reading.flip) },
+        reading: shown.reading && { ローネット濃さ: fmt(shown.reading.lorgnetteVis), ローネットx: fmt(shown.reading.lorgnetteX), ローネットy: fmt(shown.reading.lorgnetteY), 本の濃さ: fmt(shown.reading.bookVis), 本のずれy: fmt(shown.reading.bookDy), 開き度: fmt(shown.reading.open), めくり: shown.reading.flip === null ? "-" : fmt(shown.reading.flip) },
         eye: { 通常の目: fmt(shown.eyeVis), 視線x: fmt(shown.eyeX), 視線y: fmt(shown.eyeY) },
       }, null, 1) : ""}</pre>
     </main>
