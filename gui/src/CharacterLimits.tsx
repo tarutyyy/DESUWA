@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clampFeet, marginsOf } from "./limits.ts";
 import type { Edges, Margins } from "./limits.ts";
 
@@ -21,6 +21,8 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
   const [e, setE] = useState<Edges | null>(null);
   const [lo, setLo] = useState<Margins | null>(null); // 測りはじめからの、余白の最小(動きでいちばん近づいたとき)
   const [boxBottom, setBoxBottom] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelH, setPanelH] = useState(240);
   // キーボードを出したときの、Safari のずれ(見えている範囲の上端 offsetTop)。最大も覚える(キーボードを閉じたあとに読む)
   const [vv, setVv] = useState({ top: 0, h: 0, inner: 0 });
   const [vvMax, setVvMax] = useState(0);
@@ -60,6 +62,7 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
           aboveToChips: Math.min(cur.aboveToChips, now.aboveToChips), aboveToScreen: Math.min(cur.aboveToScreen, now.aboveToScreen),
           belowToInput: Math.min(cur.belowToInput, now.belowToInput), belowToScreen: Math.min(cur.belowToScreen, now.belowToScreen),
         });
+        if (panelRef.current) setPanelH(panelRef.current.offsetHeight);
         const box = rect(".stage-character");
         if (box) setBoxBottom(Math.round(window.innerHeight - box.bottom));
       }
@@ -69,6 +72,9 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
     return () => window.clearTimeout(raf);
   }, []);
   const shown = feet ?? boxBottom;
+  // 調査盤は、いま見えている範囲(キーボードが出れば、その上)の下のほうに置く。入力欄(約 76px)の上。キーボードで画面が上へずれても、見えている範囲に付いていく
+  const visTop = vv.top, visH = vv.h > 0 ? vv.h : window.innerHeight;
+  const panelTop = Math.round(Math.max(visTop + 8, visTop + visH - panelH - 76));
   const now = e ? marginsOf(e) : null;
   const line = (y: number, color: string, label: string) => (
     <div key={label} style={{ position: "fixed", left: 0, right: 0, top: y, borderTop: `2px solid ${color}`, zIndex: 9998, pointerEvents: "none", font: "700 10px/1 monospace", color, textShadow: "0 0 3px #000" }}>
@@ -79,7 +85,7 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
   return (
     <>
       {e && [line(e.charTop, "#ff4d4d", "髪の先 (上から)"), line(e.shadowBottom, "#4da6ff", "影の下 (上から)"), line(e.chipsBottom, "#4dff88", "チップの下"), line(e.inputTop, "#ffe14d", "入力欄の上")]}
-      <div className="limits-panel" role="group" aria-label="お嬢様の上下の限界の調査">
+      <div ref={panelRef} className="limits-panel" role="group" aria-label="お嬢様の上下の限界の調査" style={{ top: panelTop }}>
         <div className="limits-row">
           <span>足もと 下端から</span>
           <button type="button" aria-label="1px 下げる" onClick={() => onFeet(clampFeet(shown - 1, window.innerHeight))}>−</button>
