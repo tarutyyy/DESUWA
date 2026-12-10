@@ -1,0 +1,62 @@
+# main に push されたら、試験 → ミニ PC へ自動で更新(deploy/update.sh)。
+# 試験も更新も GitHub の機械で動かす。ミニ PC へは、その場だけ Tailscale につないで ssh する。
+# ミニ PC 側の鍵は「update.sh しか実行できない」ように制限する(docs/deploy-cd.md)。
+# このリポジトリは公開なので、self-hosted runner は使わない(他人の PR で、ミニ PC のコマンドが動く道を作らないため)。
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同時に2つ更新が走らないようにする。途中の更新は止めず、順番に待つ。
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: コア・エンジンの試験
+        run: cd core && npm test
+      - name: 画面の試験と型の検査
+        run: cd gui && npm ci --no-audit --no-fund && npm test && npm run typecheck
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # main への push と手動実行だけ(念のため)
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Tailscale につなぐ(この実行のあいだだけの、使い捨ての端末)
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: ミニ PC で更新する
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # ミニ PC 側が「この鍵では update.sh だけ」と決めているので、コマンドは渡さない。
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 "$DEPLOY_USER@$DEPLOY_HOST"
