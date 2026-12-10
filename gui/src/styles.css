@@ -110,3 +110,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 
 /* キーボードが出たときの動きは、iPhone に任せる(入力欄が隠れそうになると、iPhone がページごと押し上げる)。こちらでは動かさない。
    お嬢様は、押し上げられても上で見切れない高さに置く(iPhone 16 基準)。 */
+
+/* 入力欄の位置の目安(PositionGuide)の切り替え。上の端の中央に、小さく置く(左右のチップと重ならない) */
+.guide-toggle { position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); min-width: 44px; min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .7); font: 600 11px/1 system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.guide-toggle[aria-pressed="true"] { background: #ffb02e; color: #000; border-color: #ffb02e; }
