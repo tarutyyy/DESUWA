@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { ART } from "./characterArt.ts";
 import type { ArtItem, ArtNode } from "./characterArt.ts";
+import { TeaSet } from "./TeaSet.tsx";
 import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
 import type { Pose } from "./pose.ts";
 import type { CharacterValues } from "./stage.ts";
@@ -49,6 +50,13 @@ function apply(els: Map<string, Element>, p: Pose) {
     set(name, "opacity", num(p.eyeVis));
   }
   set("LeftEyeHappy", "opacity", num(p.happy)); set("RightEyeHappy", "opacity", num(p.happy));
+  const tea = p.tea;
+  set("TeaSet", "opacity", num(tea?.vis ?? 0));
+  if (tea) {
+    set("TeaSaucer", "transform", `translate(${num(tea.saucerX)} ${num(tea.saucerY)}) scale(${num(tea.saucerScale)})`);
+    set("TeaCup", "transform", `translate(${num(tea.cupX)} ${num(tea.cupY)}) rotate(${num(deg(tea.cupTilt))}) scale(${num(tea.cupScale)})`);
+    set("TeaSteam", "opacity", num(tea.steam));
+  }
   for (const name of SWAY_NAMES) { const b = at(name); set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(p.sway[name]))})`); }
 }
 
@@ -72,5 +80,5 @@ export function SvgCharacter({ values }: { values: CharacterValues }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}</svg>;
+  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /></svg>;
 }

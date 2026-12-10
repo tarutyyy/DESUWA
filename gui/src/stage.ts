@@ -13,6 +13,7 @@ export type CharacterValues = {
   eyeOpen: number; // 0(閉じる)〜 1(開く)。まばたきは、絵の側で自動に入れる(ここでは扱わない)
   worry: number; // 0〜1。目尻が下がる(困り)
   happy: number; // 0〜1。目が弧になる(喜び)
+  tea: boolean; // お茶の動作の間 true。カップ一式の登場から退場までの一連(時刻表は pose.ts)は、絵の側が持つ
 };
 
 // 舞台のなかの、キャラクターの置き場所。動作とは別の値(将来の奥行き: 遠い椅子、近寄る)。
@@ -51,11 +52,11 @@ const NEUTRAL_LOOK: Look = { lookX: 0, lookY: 0, bodyMotion: "breath" };
 // thinking = 送ったあと、最初の言葉をまだ待っている間(吹き出しの「…」)。エンジンはこの間も「お話中」だが、まだ話していないので、体は揺らさず、右上を眺めて思案する。
 export const THINKING_LOOK: Look = { lookX: 0.8, lookY: -0.8, bodyMotion: "breath" };
 export function valuesFor(state: EngineState | null, dozing: boolean, thinking = false): CharacterValues {
-  if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0 };
-  if (thinking && state?.mode === "talk") return { ...THINKING_LOOK, eyeOpen: 1, ...FACE_BY_EXPRESSION.neutral };
+  if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0, tea: false };
+  if (thinking && state?.mode === "talk") return { ...THINKING_LOOK, eyeOpen: 1, ...FACE_BY_EXPRESSION.neutral, tea: false };
   const look = state && Object.hasOwn(LOOK_BY_ACTIVITY, state.activity) ? LOOK_BY_ACTIVITY[state.activity] : NEUTRAL_LOOK;
   const face = state && Object.hasOwn(FACE_BY_EXPRESSION, state.expression) ? FACE_BY_EXPRESSION[state.expression] : FACE_BY_EXPRESSION.neutral;
-  return { ...look, eyeOpen: 1, ...face };
+  return { ...look, eyeOpen: 1, ...face, tea: state?.activity === "tea" };
 }
 
 // 置き場所を、CSS の位置にする。足もとの中心を、(x, y)に合わせて、倍率をかける。

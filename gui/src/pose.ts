@@ -14,8 +14,18 @@ export type Pose = {
   eyeOpen: number; // 目の縦の開き(0.08〜1)
   worryL: number; worryR: number; // 目の傾き(左右で逆向き)
   happy: number; // 喜びの弧の濃さ
-  eyeVis: number; // 通常の目の濃さ(1 − happy)
+  eyeVis: number; // 通常の目(開いた目・閉じた目)の濃さ。目の種類を替えるときは、いったん 0(何も出ない)を通る
   sway: Record<SwayName, number>; // 揺れの角度
+  tea: TeaPose | null; // お茶のカップ一式。出ていないときは null
+};
+
+// お茶のカップ一式の姿勢(絵の座標。角度はラジアン)。形は TeaSet.tsx。
+export type TeaPose = {
+  vis: number; // 全体の濃さ(フェードイン・アウト)
+  saucerX: number; saucerY: number; saucerScale: number;
+  cupX: number; cupY: number; cupTilt: number; cupScale: number; // カップの底の中心の位置・傾き・大きさ
+  steam: number; // 湯気の濃さ
+  time: number; // 一連の経過時間(秒)。開発用の表示に使う
 };
 
 export const LOOK_X = 32;
@@ -37,12 +47,30 @@ const SWAY_SPEC: Record<SwayName, [amp: number, periodSec: number]> = {
   RightCoil01: [0.02, 310 / 60], RightCoil02: [0.03, 275 / 60], RightCoil03: [0.04, 245 / 60],
   Ahoge: [0.09, 200 / 60],
 };
+// 目の種類(開いた目 / 閉じた目 / 喜びの弧)を替えるときは、直接つながず、いったん何も出ない状態を通す(出す → 空白 → 現れる)
+const EYE_OUT = 0.15, EYE_BLANK = 0.05, EYE_IN = 0.2; // 秒
+type EyeKind = "open" | "closed" | "happy";
+// お茶の一連の動きの時刻表(秒)。モック docs/mock/tea-cup.html と同じ。着いてから傾け始める → ひと口 → 戻す → 笑顔 → 退場
+const TEA_FADE_IN = 0.9, TEA_FADE_OUT: [number, number] = [10.6, 11.4];
+const TEA_GO: [number, number] = [1.6, 3.3], TEA_BACK: [number, number] = [7.5, 9.0]; // 口もとへ運ぶ / 皿へ戻す
+const TEA_TILT_IN: [number, number] = [3.6, 4.9], TEA_SIP: [number, number] = [4.9, 6.4], TEA_TILT_OUT: [number, number] = [6.6, 7.5];
+const TEA_EYE_CLOSE = 3.3, TEA_EYE_HAPPY = 7.4, TEA_EYE_OPEN = 9.85; // 目の種類を替える時刻
+const TEA_LOOK: [number, number] = [2.6, 3.3]; // 視線を、お茶から正面へ戻す(口もとへ来たら、お茶を見つめない)
+const TEA_LEN = TEA_FADE_OUT[1];
+const TEA_ABORT = 0.4; // お茶の動作が途中で終わったとき、カップをしまう時間
+const TEA_SAUCER: [number, number] = [700, 812], TEA_REST: [number, number] = [700, 802], TEA_MOUTH: [number, number] = [584, 806]; // 皿(球体の右下)/ 皿の上のカップの底 / 口もとのカップの底
+const TEA_TILT = (-13 * Math.PI) / 180; // 飲むときの最大の傾き(左へ浅く)
+const TEA_RISE = 26; // 飲むとき、上へ(px)
+const TEA_SHRINK = 0.08; // 飲むとき、小さく(割合)。上へ・小さくで、少し遠ざかる(遠近感)
+const TEA_SCALE = 1.3; // 基準の大きさ
 const BLINK_CLOSED = 0.13; // 秒
 const BLINK_MIN = 2;
 const BLINK_SPAN = 4; // 間隔は 2〜6 秒
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease5 = (x: number) => x * x * x * (x * (x * 6 - 15) + 10); // なめらかに始まり、なめらかに止まる
+const seg = (t: number, [a, b]: [number, number]) => clamp((t - a) / (b - a), 0, 1);
 const tri = (phase: number) => { const p = phase - Math.floor(phase); return p < 0.5 ? p * 2 : 2 - p * 2; }; // 0→1→0
 function keyed(keys: [number, number][], sec: number): number {
   const f = sec * 60;
@@ -66,6 +94,11 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
   let armed = true;
   let nextBlink = BLINK_MIN + random() * BLINK_SPAN;
   let blinkUntil = -1;
+  let shown: EyeKind | null = null; // いま描いている目の種類(最初の1コマで決める)
+  let eyeA = 1; // その濃さ
+  let blank = 0; // 何も出ない状態の経過
+  let seq: number | null = null; // お茶の一連の経過時間。null = 始まっていない
+  let abort = 0; // お茶が途中で終わったときの、しまう進み(0〜1)
 
   return {
     update(rawDt, v) {
@@ -74,8 +107,20 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       const awake = v.eyeOpen > 0;
       if (awake && !reduced && t >= nextBlink) { blinkUntil = t + BLINK_CLOSED; nextBlink = t + BLINK_CLOSED + BLINK_MIN + random() * BLINK_SPAN; }
       const blinking = t < blinkUntil;
-      const tx = v.lookX * LOOK_X, ty = v.lookY * LOOK_Y, tw = v.worry * WORRY_RAD, th = v.happy;
+      // お茶の一連: お茶の動作に入ると始まり、1回だけ流れる。動作が替わったら、カップをしまう。「動きを減らす」では出さない
+      if (!reduced && v.tea) { if (seq === null) seq = 0; abort = 0; seq = Math.min(seq + dt, TEA_LEN + 1); }
+      else if (seq !== null) { abort += dt / TEA_ABORT; if (abort >= 1) { seq = null; abort = 0; } }
+      const teaOn = seq !== null && v.tea;
+      const teaKind: EyeKind | null = !teaOn || seq === null || seq < TEA_EYE_CLOSE || seq >= TEA_EYE_OPEN ? null : seq < TEA_EYE_HAPPY ? "closed" : "happy";
+      const lookW = teaOn && seq !== null ? ease5(seg(seq, TEA_LOOK)) * (1 - ease5(seg(seq, [TEA_LEN, TEA_LEN + 1]))) : 0;
+      const tx = v.lookX * LOOK_X * (1 - lookW), ty = v.lookY * LOOK_Y * (1 - lookW), tw = v.worry * WORRY_RAD, th = v.happy;
+      const target: EyeKind = teaKind ?? (v.happy > 0.5 ? "happy" : v.eyeOpen < 0.5 ? "closed" : "open");
       const to = blinking ? MIN_OPEN : Math.max(v.eyeOpen, MIN_OPEN);
+      if (shown === null) shown = target;
+      if (shown !== target) {
+        if (eyeA > 0) eyeA = Math.max(0, eyeA - dt / EYE_OUT);
+        else { blank += dt; if (blank >= EYE_BLANK) { shown = target; blank = 0; } }
+      } else eyeA = Math.min(1, eyeA + dt / EYE_IN);
       if (!started) { started = true; shakeW = v.bodyMotion === "shake" ? 1 : 0; eyeX = tx; eyeY = ty; worry = tw; happy = th; open = to; }
       const slow = 1 - Math.exp(-dt / 0.12), fast = 1 - Math.exp(-dt / 0.04);
       eyeX += (tx - eyeX) * slow; eyeY += (ty - eyeY) * slow; worry += (tw - worry) * slow; happy += (th - happy) * slow;
@@ -106,7 +151,29 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
         }
         for (const n of SWAY_NAMES) { const [amp, period] = SWAY_SPEC[n]; sway[n] = amp * Math.sin((2 * Math.PI * t) / period); }
       }
-      return { bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, eyeOpen: open, worryL: worry, worryR: -worry, happy, eyeVis: 1 - happy, sway };
+      // お茶のカップ一式
+      let tea: TeaPose | null = null;
+      if (seq !== null && seq < TEA_LEN) {
+        const vis = Math.min(ease5(clamp(seq / TEA_FADE_IN, 0, 1)), 1 - ease5(seg(seq, TEA_FADE_OUT))) * (1 - abort);
+        const lift = ease5(seg(seq, TEA_GO)) - ease5(seg(seq, TEA_BACK)); // 0 = 皿の上 / 1 = 口もと
+        let tf = 0.75 * ease5(seg(seq, TEA_TILT_IN)) * (1 - ease5(seg(seq, TEA_TILT_OUT))); // 傾きの進み。ひと口で、すっと深く
+        if (seq > TEA_SIP[0] && seq < TEA_SIP[1]) tf += 0.25 * Math.sin(Math.PI * seg(seq, TEA_SIP)) ** 2;
+        const bob = Math.sin(t * 2) * 4; // 浮かんで、ゆらゆら
+        tea = {
+          vis,
+          saucerX: TEA_SAUCER[0], saucerY: TEA_SAUCER[1] + bob, saucerScale: TEA_SCALE,
+          cupX: lerp(TEA_REST[0], TEA_MOUTH[0], lift),
+          cupY: lerp(TEA_REST[1] + bob * (1 - lift), TEA_MOUTH[1], lift) - Math.sin(Math.PI * lift) * 36 - TEA_RISE * tf,
+          cupTilt: TEA_TILT * tf, cupScale: TEA_SCALE * (1 - TEA_SHRINK * tf),
+          steam: 0.9 * (1 - ease5(seg(tf, [0, 0.3]))), time: seq,
+        };
+      }
+      return {
+        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea,
+        eyeOpen: shown === "closed" ? MIN_OPEN : open,
+        happy: shown === "happy" ? eyeA : 0,
+        eyeVis: shown === "happy" ? 0 : eyeA,
+      };
     },
   };
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0 };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
@@ -78,4 +78,58 @@ test("ドリルとアホ毛は、静止の姿勢から始まり、揺れる。�
   assert.ok(Math.max(...r.map((x) => Math.abs(x.p.sway.Ahoge))) > 0.08);
   const q = run(() => ({ ...base, happy: 1 }), 3, { random: noRandom, reducedMotion: true });
   assert.ok(q.every((x) => x.p.bodyY === 0 && x.p.sway.Ahoge === 0));
+});
+
+// ---- 目の切り替え: いったん何も出ない状態を通す ----
+test("目の種類を替えるときは、通常の目と喜びの弧が同時に出ない。間に、何も出ない状態をはさむ", () => {
+  const r = run((t) => ({ ...base, happy: t < 1 ? 0 : 1 }), 2);
+  assert.ok(r.every((x) => x.p.eyeVis + x.p.happy <= 1.0001)); // 重ならない(クロスフェードにしない)
+  const blank = r.filter((x) => x.t > 1 && x.p.eyeVis + x.p.happy < 0.001);
+  assert.ok(blank.length >= 3, "何も出ない状態がある");
+  const last = r[r.length - 1]!.p;
+  assert.ok(last.happy > 0.99 && last.eyeVis === 0);
+});
+
+test("開いた目から閉じた目へも、何も出ない状態をはさむ", () => {
+  const r = run((t) => ({ ...base, eyeOpen: t < 1 ? 1 : 0 }), 2);
+  assert.ok(r.some((x) => x.t > 1 && x.p.eyeVis < 0.001));
+  const last = r[r.length - 1]!.p;
+  assert.ok(last.eyeVis > 0.99 && Math.abs(last.eyeOpen - MIN_OPEN) < 1e-9);
+});
+
+// ---- お茶 ----
+const teaOn = { ...base, tea: true };
+test("お茶: 入るとカップ一式が現れ、口もとへ運ばれ、ひと口飲んで、皿へ戻り、消える(1回だけ)", () => {
+  const r = run(() => teaOn, 14);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.tea;
+  assert.equal(at(0.01)!.vis < 0.05, true); // 始まりは、ほぼ見えない(フェードイン)
+  assert.ok(at(1.2)!.vis > 0.99 && at(1.2)!.cupX === 700); // 皿の上
+  const mouth = at(4.0)!;
+  assert.ok(mouth.cupX < 600 && mouth.cupTilt < 0); // 左へ運ばれて、傾き始める
+  const sip = at(5.65)!; // ひと口の山
+  assert.ok(sip.cupTilt < (-12 * Math.PI) / 180 && sip.cupY < mouth.cupY + 1 && sip.cupScale < 1.3 * 0.93);
+  assert.ok(at(9.3)!.cupX > 699 && Math.abs(at(9.3)!.cupTilt) < 1e-9); // 皿へ戻った
+  assert.equal(at(12), null); // 退場したあとは、出ない
+  assert.equal(at(13.9), null); // 繰り返さない
+});
+
+test("お茶: 飲むあいだは目を閉じ、そのあと笑顔になり、元の目に戻る", () => {
+  const r = run(() => teaOn, 12);
+  const eye = (s: number) => r.find((x) => x.t >= s)!.p;
+  assert.ok(eye(1).eyeVis > 0.99);                                        // はじめは、普通の目
+  assert.ok(eye(5).eyeVis > 0.99 && Math.abs(eye(5).eyeOpen - MIN_OPEN) < 1e-9); // 飲むあいだは、閉じた目
+  assert.ok(eye(8.5).happy > 0.99);                                        // 笑顔
+  assert.ok(eye(10.6).eyeVis > 0.99 && eye(10.6).happy === 0); // 元の目
+});
+
+test("お茶: 途中で別の動作になったら、カップをしまい、目も元に戻る", () => {
+  const r = run((t) => ({ ...base, tea: t < 5 }), 7);
+  assert.ok(r.find((x) => x.t >= 4.9)!.p.tea !== null);
+  assert.equal(r.find((x) => x.t >= 5.6)!.p.tea, null);
+  assert.ok(r[r.length - 1]!.p.eyeVis > 0.99);
+});
+
+test("お茶: 『動きを減らす』では、カップを出さない", () => {
+  const r = run(() => teaOn, 6, { random: noRandom, reducedMotion: true });
+  assert.ok(r.every((x) => x.p.tea === null));
 });
