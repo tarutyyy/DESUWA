@@ -142,7 +142,10 @@ if LAYERED:
             cx,cy,rx,ry,th=E(k); return (cx+sg*0.5*rx,cy-0.5*ry)
         pv=[root,attach('L2'),attach('L3')]
         M=FL.semantic_masks(side) if '--pixel' not in sys.argv else FL.layer_masks(side)    # 各レイヤーの形: 見える所は見本どおり、隠れる所は楕円で延ばす
-        def lay(name,k,col,pivot): return mk(name,gh.trace_paths(M[k],pivot,TOL),col)
+        import roll_curves as RC
+        def lay(name,k,col,pivot):
+            if '--no-curves' not in sys.argv and '--pixel' not in sys.argv and k in RC.A: return mk(name,[RC.path(k,side,pivot)],col)    # 手で置いた点をつないだ曲線
+            return mk(name,gh.trace_paths(M[k],pivot,TOL),col)
         CH,CS=C['hair_base'],C['hair_shadow']
         rel=lambda i:(pv[i][0]-pv[i-1][0],pv[i][1]-pv[i-1][1])
         c3=node(f'{nm}Coil03',[lay('InnerShadow','D3',CS,pv[2]),lay('Surface','L3',CH,pv[2]),lay('Tip','TIP',CH,pv[2])],rel(2))

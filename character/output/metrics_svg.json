@@ -1,5 +1,5 @@
 {
- "character_silhouette_iou": 0.988133147968418,
+ "character_silhouette_iou": 0.9897925739861402,
  "ground_shadow_iou": 0.9639761929623055,
  "left_eye_iou": 0.9900764936944387,
  "left_eye_center_err": 0.11902925274828759,
@@ -7,10 +7,10 @@
  "right_eye_center_err": 0.04726353641776759,
  "eye_center_err_px": 0.11902925274828759,
  "ahoge_iou": 0.9980609245011572,
- "foreground_ssim": 0.9583989277276472,
- "bangs_ssim": 0.9538544366656178,
- "left_drill_ssim": 0.9395916661917405,
- "right_drill_ssim": 0.9389927840628102,
+ "foreground_ssim": 0.9654270048748226,
+ "bangs_ssim": 0.9588000302385209,
+ "left_drill_ssim": 0.9619985425926875,
+ "right_drill_ssim": 0.953861986380482,
  "palette_ciede2000": 0.3609785260707082,
  "palette_ciede2000_each": [
   0.19781809926964483,
