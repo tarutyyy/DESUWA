@@ -16,6 +16,7 @@ export type Pose = {
   happy: number; // 喜びの弧の濃さ
   eyeVis: number; // 通常の目(開いた目・閉じた目)の濃さ。目の種類を替えるときは、いったん 0(何も出ない)を通る
   sway: Record<SwayName, number>; // 揺れの角度
+  murmur: boolean; // お茶を飲み終えて、つぶやく間(吹き出しは、画面の側が出す。言葉は bubbleView.ts)
   tea: TeaPose | null; // お茶のカップ一式。出ていないときは null
 };
 
@@ -55,6 +56,7 @@ const TEA_FADE_IN = 0.9, TEA_FADE_OUT: [number, number] = [10.6, 11.4];
 const TEA_GO: [number, number] = [1.6, 3.3], TEA_BACK: [number, number] = [7.5, 9.0]; // 口もとへ運ぶ / 皿へ戻す
 const TEA_TILT_IN: [number, number] = [3.6, 4.9], TEA_SIP: [number, number] = [4.9, 6.4], TEA_TILT_OUT: [number, number] = [6.6, 7.5];
 const TEA_EYE_CLOSE = 3.3, TEA_EYE_HAPPY = 7.4, TEA_EYE_OPEN = 9.85; // 目の種類を替える時刻
+const TEA_MURMUR: [number, number] = [8.0, 10.4]; // 笑顔になってから、フェードアウトの前まで
 const TEA_LOOK: [number, number] = [2.6, 3.3]; // 視線を、お茶から正面へ戻す(口もとへ来たら、お茶を見つめない)
 const TEA_LEN = TEA_FADE_OUT[1];
 const TEA_ABORT = 0.4; // お茶の動作が途中で終わったとき、カップをしまう時間
@@ -170,6 +172,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       }
       return {
         bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea,
+        murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,
         eyeVis: shown === "happy" ? 0 : eyeA,

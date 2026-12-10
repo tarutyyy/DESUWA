@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { StateMessage } from "./labels.ts";
-import { bubbleKey, bubbleLine, hideDelay, latestReply, TAP_HINT } from "./bubbleView.ts";
+import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleView.ts";
+import type { Pose } from "./pose.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { isThinking } from "./chatReducer.ts";
@@ -16,6 +17,8 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
   const [text, setText] = useState("");
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
+  const [murmur, setMurmur] = useState(false); // お茶を飲み終えて、つぶやいている間(絵の姿勢が決める)
+  const onPose = useCallback((p: Pose) => setMurmur(p.murmur), []);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const root = useRef<HTMLElement>(null);
   // お嬢様の下限は、入力欄(の上端)にそろえる(入力欄の 25px 上)。描く前に測って、最初から正しい位置に置く(ずれて滑らないように)
@@ -67,7 +70,7 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
 
   // 開発用の調査盤が、足もとの高さ(下端から px)を指定しているときだけ、置き場所を変える
   const placement = feetPx !== null ? { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) } : belowY !== null ? { ...HOME_PLACEMENT, y: belowY } : HOME_PLACEMENT;
-  const line = tapLine ?? (latest === null ? "" : bubbleLine(latest));
+  const say = homeSay(tapLine, latest, visible, murmur);
   return (
     <section ref={root} className="screen home" data-settled={settled} aria-label="ホーム画面">
       {/* 背景(Room)は、いったん外している。復活させるときは <Room date={date} /> をここへ。 */}
@@ -76,12 +79,12 @@ export function Home({ chat, state, dozing, linkText, date, onChat, feetPx = nul
         <button type="button" className="screen-btn" onClick={onChat}>チャット画面へ</button>
       </div>
       <div className="home-stage">
-        <Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={280} placement={placement} />
+        <Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} onPose={onPose} variant="bare" size={280} placement={placement} />
         <button type="button" className="home-touch" style={{ top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
-      <div className="say" data-visible={visible && line !== ""} role="status">
-        <span className="say-text">{line}</span>
+      <div className="say" data-visible={say.visible} role="status">
+        <span className="say-text">{say.text}</span>
       </div>
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}

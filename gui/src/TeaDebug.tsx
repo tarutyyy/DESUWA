@@ -6,6 +6,7 @@ import { Stage } from "./Stage.tsx";
 import { DEFAULT_PLACEMENT } from "./stage.ts";
 import { stateOf } from "./stageDebug.ts";
 import type { Pose } from "./pose.ts";
+import { TEA_MURMUR } from "./bubbleView.ts";
 
 // 開発用: お茶を飲む動きだけを、見て確かめる(`/#tea`)。エンジンを通さず、「お茶」の動作を直接入れる。
 // 一時停止・倍速・コマ送り・場面へ飛ぶ・最初からやり直す・途中で別の動作にする(カップをしまう)ができる。
@@ -54,6 +55,7 @@ export function TeaDebug() {
           <button type="button" onClick={() => { clock.advance = 1; }}>+1秒</button>
         </div>
       </fieldset>
+      <div className="say" data-visible={shown?.murmur === true} style={{ position: "static", marginBottom: 8 }}><span className="say-text">{TEA_MURMUR}</span></div>
       <p>一連の経過: {t === null ? "(カップ無し)" : `${fmt(t)} 秒 / 11.4 秒`}</p>
       <pre aria-label="いまの姿勢">{shown ? JSON.stringify({
         cup: shown.tea && { 濃さ: fmt(shown.tea.vis), x: fmt(shown.tea.cupX), y: fmt(shown.tea.cupY), 傾き度: fmt((shown.tea.cupTilt * 180) / Math.PI), 大きさ: fmt(shown.tea.cupScale), 湯気: fmt(shown.tea.steam) },

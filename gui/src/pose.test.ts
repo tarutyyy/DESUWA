@@ -133,3 +133,16 @@ test("お茶: 『動きを減らす』では、カップを出さない", () => 
   const r = run(() => teaOn, 6, { random: noRandom, reducedMotion: true });
   assert.ok(r.every((x) => x.p.tea === null));
 });
+
+test("お茶: 飲み終えて笑顔になってから、フェードアウトの前まで、つぶやく", () => {
+  const r = run(() => teaOn, 12);
+  const m = (s: number) => r.find((x) => x.t >= s)!.p.murmur;
+  assert.equal(m(5), false);   // 飲んでいる間は、つぶやかない
+  assert.equal(m(8.5), true);  // 笑顔のあと
+  assert.equal(m(10.5), false); // 退場の前に、消える
+});
+
+test("お茶: 途中で別の動作になったら、つぶやかない", () => {
+  const r = run((t) => ({ ...base, tea: t < 8.2 }), 10);
+  assert.ok(r.filter((x) => x.t > 8.8).every((x) => !x.p.murmur));
+});
