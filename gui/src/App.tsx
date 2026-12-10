@@ -3,9 +3,6 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import type { Mode } from "./types.ts";
 import { DOZE_TEXT, DOZE_TEXT_DEGRADED } from "./doze.ts";
 import { Home } from "./Home.tsx";
-import { PositionGuide } from "./PositionGuide.tsx";
-import { InputLiftPanel } from "./InputLiftPanel.tsx";
-import { clampLift, isGuide } from "./positionGuide.ts";
 import { StageDebug } from "./StageDebug.tsx";
 import { isStageDebug } from "./stageDebug.ts";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
@@ -17,41 +14,16 @@ import { followVisualViewport, lockPageScroll } from "./visualViewport.ts";
 
 const LINK_TEXT: Record<LinkStatus, string> = { connecting: "接続中…", open: "つながっています", closed: "切断中(つなぎ直しています)" };
 
-const GUIDE_KEY = "desuwa.guide";
-const readGuide = (): boolean => { try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch { return false; } };
-
-const LIFT_KEY = "desuwa.inputLift";
-const readLift = (): number => { try { return clampLift(localStorage.getItem(LIFT_KEY)); } catch { return 0; } };
-
 export function App() {
-  // 開発用の合図(/#stage, /#guide)。付け足しただけ(再読み込みなし)でも効くように、ハッシュの変化を見る
+  // 開発用の合図(/#stage)。付け足しただけ(再読み込みなし)でも効くように、ハッシュの変化を見る
   const [hash, setHash] = useState(window.location.hash);
-  // 入力欄の位置の目安は、画面の小さなボタンでも切り替えられる(ホーム画面のアプリには、住所を打つ場所が無いため)。選んだ状態は覚えておく
-  const [guide, setGuide] = useState(readGuide);
-  // 入力欄を、下端から何 px 上げるか(開発用の調整)。CSS の --input-lift に入れる。覚えておく
-  const [lift, setLift] = useState(readLift);
-  useEffect(() => {
-    document.documentElement.style.setProperty("--input-lift", `${lift}px`);
-    try { localStorage.setItem(LIFT_KEY, String(lift)); } catch { /* 覚えられなくてもよい */ }
-  }, [lift]);
   useEffect(() => {
     const on = () => setHash(window.location.hash);
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const toggleGuide = () => setGuide((g) => {
-    try { localStorage.setItem(GUIDE_KEY, g ? "0" : "1"); } catch { /* 覚えられなくても、切り替えは効く */ }
-    return !g;
-  });
   if (isStageDebug(hash)) return <StageDebug />; // 開発用: /#stage
-  return (
-    <>
-      <Main />
-      {(guide || isGuide(hash)) && <PositionGuide />}
-      {(guide || isGuide(hash)) && <InputLiftPanel lift={lift} onChange={setLift} />}
-      <button type="button" className="guide-toggle" aria-pressed={guide} onClick={toggleGuide}>目安</button>
-    </>
-  );
+  return <Main />;
 }
 
 function Main() {
