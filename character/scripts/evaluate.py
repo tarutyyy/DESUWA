@@ -69,7 +69,7 @@ def verdict(r,t):
     return res
 if __name__=='__main__':
     p=sys.argv[1]; out=sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else None
-    t=json.load(open('validation/thresholds.json'))
+    t=json.load(open(sys.argv[sys.argv.index('--thresholds')+1] if '--thresholds' in sys.argv else 'validation/thresholds.json'))
     ref_hash=hashlib.sha256(open('reference/reference.png','rb').read()).hexdigest()
     man=json.load(open('validation/reference_manifest.json'))
     assert man['reference_sha256']==ref_hash,'REFERENCE MODIFIED'

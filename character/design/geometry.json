@@ -29,9 +29,13 @@
   "ground_shadow": "E3E3E3"
  },
  "trace": {
-  "epsilon": 1.0,
-  "min_area": 25,
+  "epsilon": 1.3,
+  "min_area": 60,
   "overlap_px": 6,
-  "tension": 0.5
+  "tension": 0.5,
+  "clean_px": 3,
+  "blur": 2.0,
+  "detail_clean_px": 1,
+  "detail_blur": 1.3
  }
 }
