@@ -55,7 +55,7 @@ def shape(name,mask,hexc,pivot):
 IDS={}
 def bind(prop,key): return f'<DataBindContext sourcePathIds="0:40-{VM[prop]}" propertyKey="{key}"/>'
 # ViewModel 0:40 の項目(GUI の CharacterValues に対応。単位は絵の座標)
-VM={'shaking':'0:44','eyeX':'0:45','eyeY':'0:46','eyeOpen':'0:47','worryL':'0:48','worryR':'0:49','happy':'0:50'}
+VM={'shaking':'0:44','eyeX':'0:45','eyeY':'0:46','eyeOpen':'0:47','worryL':'0:48','worryR':'0:49','happy':'0:50','eyeVis':'0:51'}
 def node(name,children,pivot=(0,0),extra=''):
     i=nid(); IDS[name]=i
     return f'<Node x="{pivot[0]}" y="{pivot[1]}" name="{name}" id="{i}">'+'\n'.join(c for c in children if c)+extra+'</Node>'
@@ -75,8 +75,14 @@ left=node('LeftDrill',[hairpart('Coils',ld,lpiv)],lpiv)
 right=node('RightDrill',[hairpart('Coils',rd,rpiv)],rpiv)
 backhair=node('BackHair',[left,right])
 body=f'<Shape x="{b["cx"]}" y="{b["cy"]}" name="Body" id="{nid()}"><Ellipse width="{2*b["rx"]}" height="{2*b["ry"]}" name="Path"/>{fill(C["body"])}</Shape>'
-def eye(nm,cx,wk): return f'<Shape x="{cx}" y="{e["cy"]}" name="{nm}" id="{nid()}"><Rectangle width="{e["width"]}" height="{e["height"]}" cornerRadiusTL="{e["corner_radius"]}" linkCornerRadius="true" name="Path"/>{fill(C["eye"])}{bind("eyeOpen",17)}{bind(wk,15)}</Shape>'
-eyes=node('Eyes',[eye('LeftEye',e['left_cx'],'worryL'),eye('RightEye',e['right_cx'],'worryR')],extra=bind('eyeX',13)+bind('eyeY',14))
+def eye(nm,cx,wk): return f'<Shape x="{cx}" y="{e["cy"]}" name="{nm}" id="{nid()}"><Rectangle width="{e["width"]}" height="{e["height"]}" cornerRadiusTL="{e["corner_radius"]}" linkCornerRadius="true" name="Path"/>{fill(C["eye"])}{bind("eyeOpen",17)}{bind(wk,15)}{bind("eyeVis",18)}</Shape>'
+def arc(nm,cx):
+    # 喜びの目: 上に膨らむ弧(太い丸端の線)。happy で現れ、通常の目は消える
+    v=('<CubicDetachedVertex x="-34" y="12" inRotation="0" inDistance="0" outRotation="-0.9" outDistance="16"/>'
+       '<CubicDetachedVertex x="0" y="-14" inRotation="3.1416" inDistance="20" outRotation="0" outDistance="20"/>'
+       '<CubicDetachedVertex x="34" y="12" inRotation="-2.2416" inDistance="16" outRotation="0" outDistance="0"/>')
+    return f'<Shape x="{cx}" y="{e["cy"]}" opacity="0" name="{nm}" id="{nid()}"><PointsPath isClosed="false" name="Path">{v}</PointsPath><Stroke thickness="20" cap="round" join="round" name="Stroke"><SolidColor colorValue="FF{C["eye"]}" name="Color"/></Stroke>{bind("happy",18)}</Shape>'
+eyes=node('Eyes',[eye('LeftEye',e['left_cx'],'worryL'),eye('RightEye',e['right_cx'],'worryR'),arc('LeftEyeHappy',e['left_cx']),arc('RightEyeHappy',e['right_cx'])],extra=bind('eyeX',13)+bind('eyeY',14))
 hp=head&hair&~ah
 hp_ext=ext(hp)&~np.isin(lbl,[SKIN,EYE])
 bpiv=(509,330)
@@ -116,8 +122,8 @@ SM=f'''<StateMachine name="State Machine 1" id="0:7">
 <LinearAnimation fps="60" duration="8" loopValue="pingPong" name="shake" id="0:31"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/><KeyFrameDouble value="5" frame="8" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
 '''
 VMX=f'''<ViewModel defaultInstanceId="0:41" name="Character" id="0:40">
-<ViewModelPropertyBoolean name="shaking" id="0:44"/><ViewModelPropertyNumber name="eyeX" id="0:45"/><ViewModelPropertyNumber name="eyeY" id="0:46"/><ViewModelPropertyNumber name="eyeOpen" id="0:47"/><ViewModelPropertyNumber name="worryL" id="0:48"/><ViewModelPropertyNumber name="worryR" id="0:49"/><ViewModelPropertyNumber name="happy" id="0:50"/>
-<ViewModelInstance exports="true" name="Default" id="0:41"><ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:44"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:45"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:46"/><ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:47"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:48"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:49"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:50"/></ViewModelInstance></ViewModel>'''
+<ViewModelPropertyBoolean name="shaking" id="0:44"/><ViewModelPropertyNumber name="eyeX" id="0:45"/><ViewModelPropertyNumber name="eyeY" id="0:46"/><ViewModelPropertyNumber name="eyeOpen" id="0:47"/><ViewModelPropertyNumber name="worryL" id="0:48"/><ViewModelPropertyNumber name="worryR" id="0:49"/><ViewModelPropertyNumber name="happy" id="0:50"/><ViewModelPropertyNumber name="eyeVis" id="0:51"/>
+<ViewModelInstance exports="true" name="Default" id="0:41"><ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:44"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:45"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:46"/><ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:47"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:48"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:49"/><ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:50"/><ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:51"/></ViewModelInstance></ViewModel>'''
 rml=f'''<Rive version="1" kind="fragment">
 <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:41" styleId="0:5" width="1024" height="1024" name="Character" id="0:2">
 <LayoutComponentStyle name="Artboard Style" id="0:5"/>

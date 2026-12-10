@@ -20,7 +20,8 @@ function apply(vm: ViewModelInstance, v: CharacterValues, blinking: boolean) {
   num(vm, "eyeOpen", blinking ? 0.08 : Math.max(v.eyeOpen, 0.08));
   num(vm, "worryL", v.worry * WORRY_RAD);
   num(vm, "worryR", -v.worry * WORRY_RAD);
-  num(vm, "happy", v.happy); // 目の弧(喜び)の形は、絵の側がまだ持っていない(受け口だけ)
+  num(vm, "happy", v.happy); // 喜びの目(弧)の濃さ
+  num(vm, "eyeVis", 1 - v.happy); // 通常の目の濃さ(弧と入れ替わる)
 }
 
 export function RiveCharacter({ values }: { values: CharacterValues }) {
