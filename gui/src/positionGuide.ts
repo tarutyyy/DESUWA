@@ -10,3 +10,11 @@ export function bandsFor(gap: number, step: number = GUIDE_STEP): { from: number
   return out;
 }
 
+
+// 入力欄を、下端から何 px 上げるか(開発用の調整)。数字以外・負の数は 0、上げすぎは MAX_LIFT で止める。
+export const MAX_LIFT = 200;
+export function clampLift(v: unknown): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(MAX_LIFT, Math.round(n));
+}

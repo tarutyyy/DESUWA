@@ -85,7 +85,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
 .say-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* キーボードが出ている間: ホームバーの余白は要らない。入力欄をキーボードのすぐ上に付け、部屋の床の色で下地を敷く(キーボードとなじませる)。 */
-.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 0; /* 入力欄は、ページの下端まで下げる(下の安全領域も使う)。 */ display: flex; flex-direction: column; gap: 8px; }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px var(--input-lift, 0px); /* 入力欄の下の余白。0 = ページの下端まで下げる(下の安全領域も使う)。開発用の調整盤(目安)が、--input-lift で変える */ display: flex; flex-direction: column; gap: 8px; }
 .dock-notice { margin: 0; color: #ffd0d0; font-size: 0.8125rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .inputbar { display: flex; gap: 8px; flex: 1; min-width: 0; }
 .inputbar input { flex: 1; min-width: 0; background: rgba(18, 18, 28, .65); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; color: #fff; font: inherit; font-size: 1rem; padding: 10px 16px; }
@@ -114,3 +114,6 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 /* 入力欄の位置の目安(PositionGuide)の切り替え。上の端の中央に、小さく置く(左右のチップと重ならない) */
 .guide-toggle { position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); min-width: 44px; min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .7); font: 600 11px/1 system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .guide-toggle[aria-pressed="true"] { background: #ffb02e; color: #000; border-color: #ffb02e; }
+.lift-panel { white-space: nowrap; position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 48px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, .7); color: #fff; font: 600 12px/1 system-ui, sans-serif; }
+.lift-panel input { width: 56px; min-height: 32px; text-align: center; font: 700 16px/1 monospace; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #111; color: #fff; }
+.lift-panel button { min-width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #333; color: #fff; font: 700 16px/1 system-ui, sans-serif; cursor: pointer; }

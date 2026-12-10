@@ -22,7 +22,7 @@ export function PositionGuide() {
   const bands = bandsFor(gap);
   return (
     <>
-      <div aria-hidden="true" style={{ position: "fixed", left: 8, top: 56, zIndex: 9999, pointerEvents: "none", font: "700 12px/1.4 monospace", color: "#fff", background: "#000c", padding: "4px 8px", borderRadius: 6 }}>
+      <div aria-hidden="true" style={{ position: "fixed", left: 8, right: 8, top: 100, zIndex: 9999, pointerEvents: "none", font: "700 12px/1.4 monospace", color: "#fff", background: "#000c", padding: "4px 8px", borderRadius: 6 }}>
         ガイド表示中: 入力欄の下の端は、ページの下端から {gap}px(下の帯の ↓数字 = いまから下へ何px)
       </div>
     <div aria-hidden="true" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: gap, zIndex: 9999, pointerEvents: "none" }}>

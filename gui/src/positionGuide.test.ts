@@ -13,3 +13,14 @@ test("/#guide のときだけ出す", () => {
   assert.equal(isGuide("#stage"), false);
   assert.equal(isGuide(""), false);
 });
+
+test("入力欄の持ち上げ量: 整数に丸め、0〜200 に収める。数字以外は 0", async () => {
+  const { clampLift, MAX_LIFT } = await import("./positionGuide.ts");
+  assert.equal(clampLift(12), 12);
+  assert.equal(clampLift("7.6"), 8);
+  assert.equal(clampLift(-5), 0);
+  assert.equal(clampLift("abc"), 0);
+  assert.equal(clampLift(""), 0);
+  assert.equal(clampLift(NaN), 0);
+  assert.equal(clampLift(999), MAX_LIFT);
+});
