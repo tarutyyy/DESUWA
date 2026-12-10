@@ -121,3 +121,11 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .limits-panel table { width: 100%; margin-top: 6px; border-collapse: collapse; font: 600 12px/1.5 monospace; }
 .limits-panel th, .limits-panel td { text-align: right; padding: 1px 4px; } .limits-panel th:first-child, .limits-panel td:first-child { text-align: left; }
 .home[data-settled="false"] .stage-character { transition: none; }
+
+/* 開発用: ビューポートの枠と数字(ViewportDebug)。「枠」ボタンは、「調査」ボタンの下 */
+.vp-toggle { position: fixed; z-index: 10000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 46px); transform: translateX(-50%); min-width: 44px; min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .7); font: 600 11px/1 system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.vp-toggle[aria-pressed="true"] { background: #ff4d4d; color: #000; border-color: #ff4d4d; }
+.vp-panel { position: fixed; z-index: 10000; right: 6px; width: min(62vw, 250px); padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, .8); color: #fff; font: 600 10.5px/1.35 monospace; white-space: nowrap; }
+.vp-panel table { border-collapse: collapse; width: 100%; } .vp-panel td { padding: 1px 2px; } .vp-panel td:last-child { text-align: right; }
+.vp-panel button { margin-top: 4px; min-height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: #333; color: #fff; font: 600 11px/1 system-ui, sans-serif; cursor: pointer; }
+.vp-legend { margin-bottom: 3px; }
