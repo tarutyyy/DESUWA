@@ -21,6 +21,33 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
   const [e, setE] = useState<Edges | null>(null);
   const [lo, setLo] = useState<Margins | null>(null); // 測りはじめからの、余白の最小(動きでいちばん近づいたとき)
   const [boxBottom, setBoxBottom] = useState(0);
+  // キーボードを出したときの、Safari のずれ(見えている範囲の上端 offsetTop)。最大も覚える(キーボードを閉じたあとに読む)
+  const [vv, setVv] = useState({ top: 0, h: 0, inner: 0 });
+  const [vvMax, setVvMax] = useState(0);
+  const [cancel, setCancel] = useState(() => { try { return localStorage.getItem("desuwa.cancel") === "1"; } catch { return false; } });
+  const [pad, setPad] = useState(() => { try { const v = localStorage.getItem("desuwa.dockPad"); return v === null ? 4 : clampFeet(v, 200); } catch { return 4; } });
+  useEffect(() => {
+    document.documentElement.style.setProperty("--dock-pad", `${pad}px`);
+    try { localStorage.setItem("desuwa.dockPad", String(pad)); } catch { /* 覚えられなくてもよい */ }
+  }, [pad]);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return;
+    const read = () => {
+      setVv({ top: Math.round(v.offsetTop), h: Math.round(v.height), inner: window.innerHeight });
+      setVvMax((m) => Math.max(m, Math.round(v.offsetTop)));
+      // 打ち消し: ずれた分だけ、お嬢様の舞台を下へ戻す(入力欄は、キーボードの上に残る)
+      const stage = document.querySelector<HTMLElement>(".home-stage");
+      if (stage) stage.style.transform = cancel ? `translateY(${v.offsetTop}px)` : "";
+    };
+    read();
+    v.addEventListener("resize", read); v.addEventListener("scroll", read);
+    return () => {
+      v.removeEventListener("resize", read); v.removeEventListener("scroll", read);
+      const stage = document.querySelector<HTMLElement>(".home-stage");
+      if (stage) stage.style.transform = "";
+    };
+  }, [cancel]);
   useEffect(() => { setLo(null); }, [feet]);
   useEffect(() => {
     let raf = 0;
@@ -61,6 +88,19 @@ export function CharacterLimits({ feet, onFeet }: { feet: number | null; onFeet:
           <span>px</span>
           <button type="button" onClick={() => onFeet(null)}>戻す</button>
         </div>
+        <div className="limits-row" style={{ marginTop: 6 }}>
+          <span>入力欄 下の余白</span>
+          <button type="button" aria-label="1px 減らす" onClick={() => setPad(clampFeet(pad - 1, 200))}>−</button>
+          <input type="number" inputMode="numeric" value={pad} aria-label="入力欄の下の余白(px)" onChange={(ev) => setPad(clampFeet(ev.target.value, 200))} />
+          <button type="button" aria-label="1px 増やす" onClick={() => setPad(clampFeet(pad + 1, 200))}>＋</button>
+          <span>px</span>
+        </div>
+        <div className="limits-row" style={{ marginTop: 6 }}>
+          <span>Safari のずれ {vv.top}px(最大 {vvMax})</span>
+          <button type="button" onClick={() => setVvMax(0)}>0</button>
+          <button type="button" aria-pressed={cancel} style={cancel ? { background: "#4da6ff", color: "#000" } : undefined} onClick={() => setCancel((c) => { try { localStorage.setItem("desuwa.cancel", c ? "0" : "1"); } catch { /* 同上 */ } return !c; })}>打ち消し {cancel ? "入" : "切"}</button>
+        </div>
+        <div style={{ font: "600 11px/1.4 monospace", opacity: 0.8, marginTop: 2 }}>見える高さ {vv.h} / 画面 {vv.inner}</div>
         <table>
           <thead><tr><th>余白(px)</th><th>いま</th><th>最小</th></tr></thead>
           <tbody>
