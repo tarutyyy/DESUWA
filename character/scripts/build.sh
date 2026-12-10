@@ -10,5 +10,9 @@ $PY scripts/render.py output/preview.png
 $PY scripts/evaluate.py output/preview.png --out output/metrics.json > /dev/null
 (cd rive-project && rive . --publish=local --output-dir=../output)
 $PY -m pytest -q tests
+# SVG 版: 書き出して、同じ採点を当てる(通らなければ止まる)
+$PY scripts/export_svg.py output/character.svg --ts ../gui/src/characterArt.ts
+rsvg-convert -w 1024 -h 1024 -b white output/character.svg -o output/preview_svg.png
+$PY scripts/evaluate.py output/preview_svg.png --out output/metrics_svg.json > /dev/null
 cp output/character.riv ../gui/public/character.riv
-echo "OK: 採点を通過。gui/public/character.riv を更新した"
+echo "OK: 採点を通過(Rive 版・SVG 版)。gui/public/character.riv と gui/src/characterArt.ts を更新した"

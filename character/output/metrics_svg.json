@@ -1,0 +1,38 @@
+{
+ "character_silhouette_iou": 0.9889885550335782,
+ "ground_shadow_iou": 0.9639761929623055,
+ "left_eye_iou": 0.9900764936944387,
+ "left_eye_center_err": 0.11902925274828759,
+ "right_eye_iou": 0.992887029288703,
+ "right_eye_center_err": 0.04726353641776759,
+ "eye_center_err_px": 0.11902925274828759,
+ "ahoge_iou": 0.9873647338462501,
+ "foreground_ssim": 0.9621712749005518,
+ "bangs_ssim": 0.953035384676414,
+ "left_drill_ssim": 0.9596636275834433,
+ "right_drill_ssim": 0.9602277768937479,
+ "palette_ciede2000": 0.3609785260707082,
+ "palette_ciede2000_each": [
+  0.19781809926964483,
+  0.40374536767057817,
+  0.7588693107796631,
+  0.6515051270323765,
+  0.0,
+  0.0,
+  0.5149117777426949
+ ],
+ "pass": {
+  "character_silhouette_iou": true,
+  "foreground_ssim": true,
+  "bangs_ssim": true,
+  "left_drill_ssim": true,
+  "right_drill_ssim": true,
+  "left_eye_iou": true,
+  "right_eye_iou": true,
+  "ahoge_iou": true,
+  "ground_shadow_iou": true,
+  "eye_center_err_px": true,
+  "palette_ciede2000": true
+ },
+ "all_pass": true
+}
