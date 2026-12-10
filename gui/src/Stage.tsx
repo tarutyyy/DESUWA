@@ -5,7 +5,7 @@ import type { Placement } from "./stage.ts";
 import type { EngineState } from "./types.ts";
 
 // 舞台。エンジンの状態と居眠りを、絵が受け取る値へ変えて、置き場所(動作とは別の値)に置く。
-// 絵の部品は character で差し替えられる(いまは仮の図形。Rive の絵ができたら、同じ値を受け取る部品を渡す)。
+// 絵の部品は character で差し替えられる(既定は仮の図形。本番は、同じ値を受け取る SvgCharacter を渡す)。
 // variant: box = 枠つきの舞台(開発用の確認など)/ bare = 枠も背景もない(ホーム・チャット画面。背景は、画面の側が持つ)。size: 基準の大きさ(幅、ピクセル)。
 export function Stage({ state, dozing, placement = DEFAULT_PLACEMENT, character: Character = PlaceholderCharacter, variant = "box", size }: {
   state: EngineState | null;

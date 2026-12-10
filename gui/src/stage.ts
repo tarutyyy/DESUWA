@@ -1,5 +1,5 @@
 // 舞台の取り決め(6-3/6-4)。エンジンの状態を、「絵が受け取る値」へ変える。
-// 絵(いまは仮の図形、あとで Rive)は、この値だけを見る。エンジンの名前(tea など)は、絵へ渡さない。
+// 絵(SvgCharacter。既定は仮の図形)は、この値だけを見る。エンジンの名前(tea など)は、絵へ渡さない。
 // 値の意味は docs/art-spec.md。ここの名前を変えるときは、art-spec.md も直す。
 import type { Activity, EngineState, Expression } from "./types.ts";
 

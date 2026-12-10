@@ -1,7 +1,7 @@
 import { HairFront } from "./Hair.tsx";
 import type { CharacterValues } from "./stage.ts";
 
-// 仮の絵(球体と、黒一色の2つの目)。Rive の絵ができたら、同じ値(CharacterValues)を受け取る RiveCharacter に差し替える。
+// 仮の絵(球体と、黒一色の2つの目)。本番の絵は、同じ値(CharacterValues)を受け取る SvgCharacter。
 // 動きのなめらかさは CSS の transition に任せる(呼吸・揺れ・まばたきは、CSS のアニメーション)。
 export function PlaceholderCharacter({ values }: { values: CharacterValues }) {
   const { lookX, lookY, eyeOpen, worry, happy, bodyMotion } = values;
