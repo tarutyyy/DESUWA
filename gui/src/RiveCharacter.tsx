@@ -6,8 +6,8 @@ import type { CharacterValues } from "./stage.ts";
 // Rive の絵(character/ で作った character.riv)。PlaceholderCharacter と同じ値(CharacterValues)を受け取る。
 // 値の単位変換はここで行う: 絵の座標(1024四方)の長さや、目の傾き(ラジアン)にする。
 // まばたきは、絵の側で自動に入れる(stage.ts の約束)。
-const LOOK_X_PX = 22; // 目が横に動く最大の幅(絵の座標)
-const LOOK_Y_PX = 18;
+const LOOK_X_PX = 32; // 目が横に動く最大の幅(絵の座標)
+const LOOK_Y_PX = 24;
 const WORRY_RAD = 0.38; // 困りの最大の傾き(約22度)
 const BLINK_MS = 130;
 
