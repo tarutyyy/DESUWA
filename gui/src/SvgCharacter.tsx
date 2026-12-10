@@ -15,6 +15,10 @@ const BASE = new Map<string, { x: number; y: number }>(); // 各部品の、静�
 (function collect(n: ArtItem) { BASE.set(n.name, { x: n.x, y: n.y }); if (n.t === "node") n.children.forEach(collect); })(ART);
 const at = (name: string) => BASE.get(name) ?? { x: 0, y: 0 };
 
+// 地面の影: 絵(参照画像)の影は、白い背景用の薄い灰色。舞台の暗い背景では、従来(仮の絵)どおり、黒の半透明にする。
+// 絵の形(characterArt.ts)と採点は、参照画像のままにしておく。
+const SHADOW = { fill: "#000", fillOpacity: 0.28 };
+
 function draw(item: ArtItem): ReactNode {
   const t = `translate(${num(item.x)} ${num(item.y)})`;
   if (item.t === "node") {
@@ -22,7 +26,7 @@ function draw(item: ArtItem): ReactNode {
     return <g key={item.name} data-n={item.name} transform={t}>{[...item.children].reverse().map(draw)}</g>;
   }
   const paint = {
-    fill: item.fill ?? "none", fillOpacity: item.fillOpacity, fillRule: item.evenodd ? ("evenodd" as const) : undefined,
+    fill: item.fill ?? "none", fillOpacity: item.fillOpacity, ...(item.name === "GroundShadow" ? SHADOW : {}), fillRule: item.evenodd ? ("evenodd" as const) : undefined,
     stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinecap: item.cap as "round" | undefined, strokeLinejoin: item.join as "round" | undefined,
     opacity: item.opacity,
   };
