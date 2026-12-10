@@ -96,13 +96,23 @@ FB=IDS['FloatingBody']
 OUT=sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else 'rive-project'
 BG='<Fill name="EvalBackground"><SolidColor colorValue="FFFFFFFF" name="Color"/></Fill>' if '--white-bg' in sys.argv else ''
 def cond(v): return f'<TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:40-{VM["shaking"]}" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="{v}"/></TransitionViewModelCondition>'
+def sway(aid,oid,name,amp,frames):
+    # 静止の姿勢(0)から始まって、+amp、-amp、0 と戻る1周(採点の1コマ目が静止の絵と同じになる)
+    ks=''.join(f'<KeyFrameDouble value="{v}" frame="{round(frames*t)}" interpolationType="linear"/>' for t,v in ((0,0),(.25,amp),(.75,-amp),(1,0)))
+    return f'<LinearAnimation fps="60" duration="{frames}" loopValue="loop" name="{name}" id="{aid}"><KeyedObject objectId="{oid}"><KeyedProperty propertyKey="15">{ks}</KeyedProperty></KeyedObject></LinearAnimation>'
+def swaylayer(lid,sid,aid,name):
+    return f'<StateMachineLayer name="{name}" id="{lid}"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/><EntryState><StateTransition stateToId="{sid}"/></EntryState><AnimationState x="160" y="0" animationId="{aid}" id="{sid}"/></StateMachineLayer>'
+# 揺れ(回転、ラジアン)。軸は各部品のノードの原点=根もと。左右でずらして、同じ周期で揃わないようにする
+SWAYS=[('0:70','0:71','0:72','SwayLeftDrill','LeftDrill',0.035,260),('0:73','0:74','0:75','SwayRightDrill','RightDrill',0.035,310)]
+SWAYL=''.join(swaylayer(l,st,an,n) for l,st,an,n,o,a,f in SWAYS)
+SWAYA=''.join(sway(an,IDS[o],n,a,f) for l,st,an,n,o,a,f in SWAYS)
 SM=f'''<StateMachine name="State Machine 1" id="0:7">
 <StateMachineLayer name="Body" id="0:8"><AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
 <EntryState><StateTransition stateToId="0:60"/></EntryState>
 <AnimationState x="160" y="0" animationId="0:30" id="0:60"><StateTransition stateToId="0:61" duration="150">{cond('true')}</StateTransition></AnimationState>
 <AnimationState x="400" y="0" animationId="0:31" id="0:61"><StateTransition stateToId="0:60" duration="150">{cond('false')}</StateTransition></AnimationState>
-</StateMachineLayer></StateMachine>
-<LinearAnimation fps="60" duration="150" loopValue="pingPong" name="breath" id="0:30"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="-10" frame="150" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
+</StateMachineLayer>{SWAYL}</StateMachine>
+{SWAYA}<LinearAnimation fps="60" duration="150" loopValue="pingPong" name="breath" id="0:30"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="-10" frame="150" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
 <LinearAnimation fps="60" duration="8" loopValue="pingPong" name="shake" id="0:31"><KeyedObject objectId="{FB}"><KeyedProperty propertyKey="13"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/><KeyFrameDouble value="5" frame="8" interpolationType="linear"/></KeyedProperty><KeyedProperty propertyKey="14"><KeyFrameDouble value="-5" frame="0" interpolationType="linear"/></KeyedProperty></KeyedObject></LinearAnimation>
 '''
 VMX=f'''<ViewModel defaultInstanceId="0:41" name="Character" id="0:40">
