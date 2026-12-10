@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatReducer, initialChat, parseChatEvent, toAction } from "./chatReducer.ts";
+import { chatReducer, initialChat, isThinking, parseChatEvent, toAction } from "./chatReducer.ts";
 import type { ChatAction, ChatState } from "./chatReducer.ts";
 
 // 状態を凍らせて渡す(書き換える実装なら、例外で落ちる)
@@ -131,4 +131,11 @@ test("parseChatEvent: user.said は、文字の本文と、文字か null の名
   for (const bad of ['{"type":"user.said","text":"あ"}', '{"type":"user.said","from":"a"}', '{"type":"user.said","text":1,"from":"a"}', '{"type":"user.said","text":"あ","from":1}']) {
     assert.equal(parseChatEvent(bad), null, bad);
   }
+});
+
+test("isThinking: 返事の最初の言葉を待つ間だけ true", () => {
+  const waiting = run({ type: "me.sent", id: "m1", text: "こんにちは" });
+  assert.equal(isThinking(waiting.bubbles), true);
+  assert.equal(isThinking(chatReducer(waiting, delta("はい")).bubbles), false);
+  assert.equal(isThinking(initialChat.bubbles), false);
 });

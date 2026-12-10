@@ -48,8 +48,11 @@ const NEUTRAL_LOOK: Look = { lookX: 0, lookY: 0, bodyMotion: "breath" };
 
 // 知らない値が来ても、壊さない(コアだけ先に新しくなったとき)。状態が無いときも、正面を向いた通常の顔。
 // 居眠り(回線の不調)は、エンジンの状態ではなく、上から重ねる: 目を閉じて、揺れない。
-export function valuesFor(state: EngineState | null, dozing: boolean): CharacterValues {
+// thinking = 送ったあと、最初の言葉をまだ待っている間(吹き出しの「…」)。エンジンはこの間も「お話中」だが、まだ話していないので、体は揺らさず、右上を眺めて思案する。
+export const THINKING_LOOK: Look = { lookX: 0.8, lookY: -0.8, bodyMotion: "breath" };
+export function valuesFor(state: EngineState | null, dozing: boolean, thinking = false): CharacterValues {
   if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0 };
+  if (thinking && state?.mode === "talk") return { ...THINKING_LOOK, eyeOpen: 1, ...FACE_BY_EXPRESSION.neutral };
   const look = state && Object.hasOwn(LOOK_BY_ACTIVITY, state.activity) ? LOOK_BY_ACTIVITY[state.activity] : NEUTRAL_LOOK;
   const face = state && Object.hasOwn(FACE_BY_EXPRESSION, state.expression) ? FACE_BY_EXPRESSION[state.expression] : FACE_BY_EXPRESSION.neutral;
   return { ...look, eyeOpen: 1, ...face };

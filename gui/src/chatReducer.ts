@@ -28,6 +28,9 @@ function streamingIndex(bubbles: Bubble[]): number {
   return -1;
 }
 
+// いま、最初の言葉を待っている(「…」が出ている)か。お嬢様が思案している間。
+export const isThinking = (bubbles: Bubble[]): boolean => bubbles.some((b) => b.from === "ojo" && b.status === "waiting");
+
 // 返事を待っている「…」のうち、いちばん古いもの。返事は発言の順に来るので、先に届く返事は、先の「…」へ入る。無ければ -1。
 function waitingIndex(bubbles: Bubble[]): number {
   return bubbles.findIndex((b) => b.from === "ojo" && b.status === "waiting");

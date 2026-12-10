@@ -7,6 +7,7 @@ import type { StateMessage } from "./labels.ts";
 import { ACTIVITY_LABELS, labelOf } from "./labels.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
+import { isThinking } from "./chatReducer.ts";
 import { MINI_PLACEMENT } from "./stage.ts";
 
 // チャット画面。テキスト中心。キャラクターは小さく、上の端に残す(居なくなると、状態が分からなくなるため)。
@@ -40,7 +41,7 @@ export function ChatScreen({ chat, state, dozing, linkText, onHome }: { chat: Ch
   return (
     <section className="screen chat-screen" aria-label="チャット画面">
       <header className="chat-head">
-        <div className="chat-mini"><Stage character={SvgCharacter} state={state} dozing={dozing} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
+        <div className="chat-mini"><Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
         <div className="chat-status">
           <strong>{dozing ? linkText : ""}</strong>
           <span className="link" role="status">{dozing ? "" : linkText}</span>

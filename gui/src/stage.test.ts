@@ -62,3 +62,21 @@ test("手動の切り替え画面: 動作からモードを決め(コアの対�
   assert.equal(stateOf("research", "trouble").mode, "work");
   assert.equal(COMBINATION_COUNT, ACTIVITIES.length * EXPRESSIONS.length);
 });
+
+test("返事の最初の言葉を待つ間(お話中)は、体を揺らさず、右上を眺める", () => {
+  const talk: EngineState = { mode: "talk", activity: "speaking", expression: "neutral" };
+  const v = valuesFor(talk, false, true);
+  assert.equal(v.bodyMotion, "breath");
+  assert.ok(v.lookX > 0 && v.lookY < 0, "右上");
+  assert.equal(v.eyeOpen, 1);
+  assert.equal(valuesFor(talk, false, false).bodyMotion, "shake"); // 話し始めたら、揺れる
+});
+
+test("思案は、お話中だけ。作業中・待機中や居眠りには、効かない", () => {
+  const tea: EngineState = { mode: "idle", activity: "tea", expression: "neutral" };
+  assert.deepEqual(valuesFor(tea, false, true), valuesFor(tea, false, false));
+  const work: EngineState = { mode: "work", activity: "research", expression: "neutral" };
+  assert.deepEqual(valuesFor(work, false, true), valuesFor(work, false, false));
+  const talk: EngineState = { mode: "talk", activity: "speaking", expression: "neutral" };
+  assert.equal(valuesFor(talk, true, true).eyeOpen, 0);
+});
