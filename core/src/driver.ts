@@ -26,6 +26,8 @@ const REAL_TIMERS: Timers = {
 };
 
 const keyOf = (s: EngineState) => `${s.mode}|${s.activity}|${s.expression}`;
+// 動作(モードと動作)が替わった時刻を測るための鍵。表情だけが替わっても、動作は続いている。
+const sceneKeyOf = (s: EngineState) => `${s.mode}|${s.activity}`;
 
 export function createDriver(deps: DriverDeps) {
   const { engine, now } = deps;
@@ -35,6 +37,8 @@ export function createDriver(deps: DriverDeps) {
   const noticeListeners = new Set<NoticeListener>();
   let timer: unknown = null;
   let lastKey = keyOf(engine.snapshot());
+  let sceneKey = sceneKeyOf(engine.snapshot());
+  let sceneSince = now(); // いまの動作に入った時刻
 
   const safely = (what: string, f: () => void) => {
     try {
@@ -57,6 +61,10 @@ export function createDriver(deps: DriverDeps) {
   function publish(notices: EngineNotice[]) {
     const state = engine.snapshot();
     const key = keyOf(state);
+    if (sceneKeyOf(state) !== sceneKey) {
+      sceneKey = sceneKeyOf(state);
+      sceneSince = now(); // 聞き手へ知らせる前に決める(知らせを受けた側が、経過 0 から読めるように)
+    }
     if (key !== lastKey) {
       lastKey = key;
       for (const l of [...stateListeners]) safely("状態の配信", () => l(state));
@@ -78,6 +86,8 @@ export function createDriver(deps: DriverDeps) {
       reschedule();
     },
     current: (): EngineState => engine.snapshot(),
+    // いまの動作に入ってからの経過(ミリ秒)。途中からつながった画面が、動作の続きから始められるように。
+    activityAgeMs: (): number => Math.max(0, now() - sceneSince),
     subscribe(listener: StateListener): () => void {
       stateListeners.add(listener);
       return () => stateListeners.delete(listener);

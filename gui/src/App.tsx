@@ -85,8 +85,8 @@ function Main() {
       <button type="button" className="vp-toggle" aria-pressed={vpOn} onClick={toggleVp}>枠</button>
       {/* 調査盤の「調査」ボタン(無効): <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button> */}
       {screen === "home"
-        ? <Home chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
-        : <ChatScreen chat={chat} state={core.state} dozing={core.dozing} linkText={linkText} onHome={() => go("home")} />}
+        ? <Home chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
+        : <ChatScreen chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.dozing} linkText={linkText} onHome={() => go("home")} />}
     </main>
   );
 }

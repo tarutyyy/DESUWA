@@ -4,7 +4,7 @@ import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, sceneSec: 0 };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
@@ -148,6 +148,39 @@ test("お茶: 途中で別の動作になったら、つぶやかない", () => 
   assert.ok(r.filter((x) => x.t > 8.8).every((x) => !x.p.murmur));
 });
 
+test("お茶: 一連が終わったあとも、視線は正面のまま(カップが消えた場所を見つめ続けない)", () => {
+  const teaLook = { ...teaOn, lookX: 0.85, lookY: 0.3 }; // お茶の動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+  const r = run(() => teaLook, 30);
+  const x = (s: number) => r.find((v) => v.t >= s)!.p.eyeX;
+  assert.ok(x(1) > 20);                    // 始まりは、お茶のほうを見ている
+  assert.ok(Math.abs(x(6)) < 1);           // 運んでいる間は、正面
+  for (const s of [12, 14, 20, 29]) assert.ok(Math.abs(x(s)) < 1, `${s}秒`); // 終わったあとも、正面
+});
+
+test("お茶: 動作に入ってから時間がたっているとき(居眠りから戻った)は、最初からではなく続きから", () => {
+  // 動作に入って 6 秒後に始める(sceneSec = 6)。ひと口のあと、皿へ戻る手前
+  const r = run(() => ({ ...teaOn, sceneSec: 6 }), 6);
+  const first = r.find((x) => x.t >= 0.5)!.p.tea!;
+  assert.ok(first.time > 6.4 && first.time < 7, `いまの経過: ${first.time}`);
+  assert.ok(first.vis > 0.99); // 現れるのは、すっと(ぱっとではなく)。0.4 秒で出そろう
+  assert.ok(r[0]!.p.tea!.vis < 0.1);
+  assert.equal(r.find((x) => x.t >= 5.5)!.p.tea, null); // 11.4 秒で、退場する(最初からやり直した場合の 6 + 11.4 まで続かない)
+});
+
+test("お茶: 動作に入ってから 12 秒以上たっていたら、出さない(もう終わっている)", () => {
+  const r = run(() => ({ ...teaOn, sceneSec: 20 }), 3);
+  assert.ok(r.every((x) => x.p.tea === null));
+  assert.ok(r.every((x) => !x.p.murmur));
+});
+
+test("お茶: 居眠りで一度しまったあと、戻ったときに、最初からやり直さない", () => {
+  // 0〜5 秒: お茶 / 5〜6 秒: 居眠り(お茶ではない)/ 6 秒〜: 戻る(動作に入ってから 6 秒)
+  const r = run((t) => (t < 5 ? teaOn : t < 6 ? { ...base, eyeOpen: 0 } : { ...teaOn, sceneSec: t }), 12);
+  const after = r.find((x) => x.t >= 6.6)!.p.tea!;
+  assert.ok(after.time > 6, `続きから: ${after.time}`);
+  assert.equal(r.find((x) => x.t >= 11.8)!.p.tea, null); // 動作に入ってから 11.4 秒で終わる
+});
+
 // ---- 読書 ----
 const readOn = { ...base, read: true, lookX: 0.6, lookY: 0.4 }; // 読書の動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
 test("読書: ローネットが現れ、閉じた本が現れ、表紙が開き、1ページめくり、閉じて、消える(1回だけ)", () => {
@@ -193,4 +226,12 @@ test("読書: 途中で別の動作になったら、本とローネットをし
 test("読書: 『動きを減らす』では、本もローネットも出さない", () => {
   const r = run(() => readOn, 6, { random: noRandom, reducedMotion: true });
   assert.ok(r.every((x) => x.p.reading === null));
+});
+
+test("読書: 動作に入ってから時間がたっているときは、続きから。終わっていたら出さない", () => {
+  const mid = run(() => ({ ...readOn, sceneSec: 5 }), 7);
+  assert.ok(mid.find((x) => x.t >= 0.6)!.p.reading!.time > 5.4);
+  assert.equal(mid.find((x) => x.t >= 6.5)!.p.reading, null); // 10.7 秒で退場
+  const over = run(() => ({ ...readOn, sceneSec: 30 }), 2);
+  assert.ok(over.every((x) => x.p.reading === null));
 });

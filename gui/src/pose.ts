@@ -122,6 +122,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
   let blank = 0; // 何も出ない状態の経過
   let seq: number | null = null; // お茶の一連の経過時間。null = 始まっていない
   let abort = 0; // お茶が途中で終わったときの、しまう進み(0〜1)
+  let teaJoin = 0; // お茶の一連へ、途中(この秒)から入ったとき。0 なら最初から
+  let readJoin = 0; // 読書も同じ
   let rseq: number | null = null; // 読書の一連の経過時間。null = 始まっていない
   let rabort = 0; // 読書が途中で終わったときの、しまう進み
 
@@ -133,15 +135,17 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       if (awake && !reduced && t >= nextBlink) { blinkUntil = t + BLINK_CLOSED; nextBlink = t + BLINK_CLOSED + BLINK_MIN + random() * BLINK_SPAN; }
       const blinking = t < blinkUntil;
       // お茶の一連: お茶の動作に入ると始まり、1回だけ流れる。動作が替わったら、カップをしまう。「動きを減らす」では出さない
-      if (!reduced && v.tea) { if (seq === null) seq = 0; abort = 0; seq = Math.min(seq + dt, TEA_LEN + 1); }
+      // 動作に入ってから時間がたっているとき(居眠りから戻った・途中からつないだ)は、最初からではなく、その続きから始める。
+      if (!reduced && v.tea) { if (seq === null) { seq = clamp(v.sceneSec, 0, TEA_LEN + 1); teaJoin = seq; } abort = 0; seq = Math.min(seq + dt, TEA_LEN + 1); }
       else if (seq !== null) { abort += dt / TEA_ABORT; if (abort >= 1) { seq = null; abort = 0; } }
       // 読書の一連: お茶と同じ仕組み(1 回だけ。動作が替わったらしまう。「動きを減らす」では出さない)
-      if (!reduced && v.read) { if (rseq === null) rseq = 0; rabort = 0; rseq = Math.min(rseq + dt, READ_LEN + 1); }
+      if (!reduced && v.read) { if (rseq === null) { rseq = clamp(v.sceneSec, 0, READ_LEN + 1); readJoin = rseq; } rabort = 0; rseq = Math.min(rseq + dt, READ_LEN + 1); }
       else if (rseq !== null) { rabort += dt / READ_ABORT; if (rabort >= 1) { rseq = null; rabort = 0; } }
       const readOn = rseq !== null && v.read;
       const teaOn = seq !== null && v.tea;
       const teaKind: EyeKind | null = !teaOn || seq === null || seq < TEA_EYE_CLOSE || seq >= TEA_EYE_OPEN ? null : seq < TEA_EYE_HAPPY ? "closed" : "happy";
-      const lookW = teaOn && seq !== null ? ease5(seg(seq, TEA_LOOK)) * (1 - ease5(seg(seq, [TEA_LEN, TEA_LEN + 1]))) : 0;
+      // 一連が終わったあとも、正面のまま(カップが消えた場所を見つめ続けない)。動作が替われば、teaOn が外れて、次の動作の視線へ移る
+      const lookW = teaOn && seq !== null ? ease5(seg(seq, TEA_LOOK)) : 0;
       // 読書: 本が出てくるまでと、本を閉じてからは、正面を見る。本があるあいだだけ、右下の本を見る
       const readFront = readOn && rseq !== null ? 1 - ease5(seg(rseq, READ_LOOK_IN)) * (1 - ease5(seg(rseq, READ_LOOK_OUT))) : 0;
       const front = Math.max(lookW, readFront);
@@ -186,7 +190,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       // お茶のカップ一式
       let tea: TeaPose | null = null;
       if (seq !== null && seq < TEA_LEN) {
-        const vis = Math.min(ease5(clamp(seq / TEA_FADE_IN, 0, 1)), 1 - ease5(seg(seq, TEA_FADE_OUT))) * (1 - abort);
+        const joinFade = teaJoin > 0 ? clamp((seq - teaJoin) / TEA_ABORT, 0, 1) : 1; // 途中から入ったときは、ぱっと出ずに、すっと現れる
+        const vis = Math.min(ease5(clamp(seq / TEA_FADE_IN, 0, 1)), 1 - ease5(seg(seq, TEA_FADE_OUT))) * (1 - abort) * joinFade;
         const lift = ease5(seg(seq, TEA_GO)) - ease5(seg(seq, TEA_BACK)); // 0 = 皿の上 / 1 = 口もと
         let tf = 0.75 * ease5(seg(seq, TEA_TILT_IN)) * (1 - ease5(seg(seq, TEA_TILT_OUT))); // 傾きの進み。ひと口で、すっと深く
         if (seq > TEA_SIP[0] && seq < TEA_SIP[1]) tf += 0.25 * Math.sin(Math.PI * seg(seq, TEA_SIP)) ** 2;
@@ -207,10 +212,11 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
         const bIn = ease5(seg(rseq, READ_BOOK_IN)), bOut = 1 - ease5(seg(rseq, READ_BOOK_OUT));
         const open = ease5(seg(rseq, READ_OPEN)) - ease5(seg(rseq, READ_CLOSE)); // 0 = 閉じる / 1 = 開く
         const f = seg(rseq, READ_FLIP);
+        const joinFade = readJoin > 0 ? clamp((rseq - readJoin) / READ_ABORT, 0, 1) : 1;
         reading = {
-          lorgnetteVis: Math.min(gIn, gOut) * (1 - rabort),
+          lorgnetteVis: Math.min(gIn, gOut) * (1 - rabort) * joinFade,
           lorgnetteX: eyeX + bodyX, lorgnetteY: eyeY + bodyY + READ_LORGNETTE_RISE * (1 - gIn) + READ_LORGNETTE_SINK * (1 - gOut), // 目と一緒に動く(視線も、体の呼吸も)
-          bookVis: Math.min(bIn, bOut) * (1 - rabort),
+          bookVis: Math.min(bIn, bOut) * (1 - rabort) * joinFade,
           bookDy: READ_BOOK_RISE * (1 - bIn) + READ_BOOK_SINK * (1 - bOut) + Math.sin(t * 2) * 4,
           open: open * BOOK_OPEN,
           flip: f > 0 && f < 1 && open > 0.99 ? lerp(0.08, 0.92, ease5(f)) : null,

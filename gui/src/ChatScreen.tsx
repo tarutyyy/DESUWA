@@ -11,7 +11,7 @@ import { isThinking } from "./chatReducer.ts";
 import { MINI_PLACEMENT } from "./stage.ts";
 
 // チャット画面。テキスト中心。キャラクターは小さく、上の端に残す(居なくなると、状態が分からなくなるため)。
-export function ChatScreen({ chat, state, dozing, linkText, onHome }: { chat: ChatApi; state: StateMessage | null; dozing: boolean; linkText: string; onHome: () => void }) {
+export function ChatScreen({ chat, state, activityStartedAt = null, dozing, linkText, onHome }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; linkText: string; onHome: () => void }) {
   const [text, setText] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true); // いちばん下を見ているときだけ、自動で追いかける
@@ -41,7 +41,7 @@ export function ChatScreen({ chat, state, dozing, linkText, onHome }: { chat: Ch
   return (
     <section className="screen chat-screen" aria-label="チャット画面">
       <header className="chat-head">
-        <div className="chat-mini"><Stage character={SvgCharacter} state={state} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
+        <div className="chat-mini"><Stage character={SvgCharacter} state={state} activityStartedAt={activityStartedAt} dozing={dozing} thinking={isThinking(chat.bubbles)} variant="bare" size={64} placement={MINI_PLACEMENT} /></div>
         <div className="chat-status">
           <strong>{dozing ? linkText : ""}</strong>
           <span className="link" role="status">{dozing ? "" : linkText}</span>

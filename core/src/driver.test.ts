@@ -132,3 +132,19 @@ test("stop でタイマーが消える", () => {
   driver.stop();
   assert.equal(clock.pending.size, 0);
 });
+
+test("いまの動作に入ってからの経過を答える。動作が替わると 0 に戻り、表情だけの変化では戻らない", () => {
+  const { clock, driver } = setup();
+  assert.equal(driver.activityAgeMs(), 0);
+  clock.advance(5_000);
+  assert.equal(driver.activityAgeMs(), 5_000);
+  const before = driver.current().activity;
+  clock.advance(cfg.idleSwitchMaxMs); // 待機の動作が切り替わる
+  assert.notEqual(driver.current().activity, before);
+  assert.ok(driver.activityAgeMs() < cfg.idleSwitchMaxMs);
+  // 失敗で「困り」になっても、動作(待機)は続いているので、経過は戻らない
+  clock.advance(1_000);
+  const age = driver.activityAgeMs();
+  driver.submit({ type: "reply.ended", ok: false });
+  if (driver.current().mode === "idle") assert.ok(driver.activityAgeMs() >= age);
+});

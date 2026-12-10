@@ -5,6 +5,14 @@ import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
 import { COMBINATION_COUNT, MODE_OF_ACTIVITY, isStageDebug, isReadDebug, isTeaDebug, stateOf } from "./stageDebug.ts";
 import type { EngineState } from "./types.ts";
 
+test("動作に入ってからの経過(sceneSec)を、絵へ渡す。居眠り・思案のときは 0、負の値は 0 に直す", () => {
+  const tea: EngineState = { mode: "idle", activity: "tea", expression: "neutral" };
+  assert.equal(valuesFor(tea, false, false, 7.5).sceneSec, 7.5);
+  assert.equal(valuesFor(tea, false, false).sceneSec, 0);
+  assert.equal(valuesFor(tea, false, false, -3).sceneSec, 0);
+  assert.equal(valuesFor(tea, true, false, 7.5).sceneSec, 0);
+});
+
 test("表は、コアの動作と表情を過不足なく持つ(型の検査に加えて、実行時にも)", () => {
   assert.deepEqual(Object.keys(LOOK_BY_ACTIVITY).sort(), [...ACTIVITIES].sort());
   assert.deepEqual(Object.keys(FACE_BY_EXPRESSION).sort(), [...EXPRESSIONS].sort());

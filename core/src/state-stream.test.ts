@@ -35,7 +35,7 @@ test("接続直後に、いまの状態が1回届く", () => {
   assert.equal(stream.connect(a.sink).accepted, true);
   assert.equal(a.chunks.length, 1);
   assert.match(a.chunks[0]!, /^event: state\ndata: .*\n\n$/);
-  assert.deepEqual(parse(a.chunks[0]!), driver.current());
+  assert.deepEqual(parse(a.chunks[0]!), { ...driver.current(), activityAgeMs: driver.activityAgeMs() });
 });
 
 test("状態が変わるたびに、状態がまるごと届く。複数の接続に同じものが届く", () => {
@@ -46,8 +46,26 @@ test("状態が変わるたびに、状態がまるごと届く。複数の接�
   const states = a.chunks.filter((x) => x.startsWith("event"));
   assert.ok(states.length >= 2);
   assert.deepEqual(a.chunks, b.chunks);
-  assert.deepEqual(parse(states.at(-1)!), driver.current());
-  for (const c of states) assert.deepEqual(Object.keys(parse(c)).sort(), ["activity", "expression", "mode"]);
+  const { activityAgeMs, ...last } = parse(states.at(-1)!);
+  assert.deepEqual(last, driver.current());
+  assert.equal(typeof activityAgeMs, "number");
+  for (const c of states) assert.deepEqual(Object.keys(parse(c)).sort(), ["activity", "activityAgeMs", "expression", "mode"]);
+});
+
+test("動作が替わった知らせの経過は 0。途中からつながった接続には、動作に入ってからの経過が付く", () => {
+  const { clock, stream } = setup();
+  const a = fakeSink();
+  stream.connect(a.sink);
+  clock.advance(cfg.idleSwitchMaxMs * 2);
+  const changed = a.chunks.filter((x) => x.startsWith("event")).slice(1); // 最初の1通は、つないだ直後のもの
+  assert.ok(changed.length >= 1);
+  for (const c of changed) assert.equal(parse(c).activityAgeMs, 0);
+  const sinceChange = 3_000;
+  clock.advance(sinceChange);
+  const late = fakeSink();
+  stream.connect(late.sink);
+  const first = late.chunks.find((x) => x.startsWith("event"))!;
+  assert.equal(parse(first).activityAgeMs >= sinceChange, true);
 });
 
 test("15秒ごとに、生きている印が届く", () => {
@@ -78,7 +96,7 @@ test("途中から接続しても、すぐ正しい状態が届く(再接続)", 
   clock.advance(cfg.idleSwitchMaxMs * 2);
   const a = fakeSink();
   stream.connect(a.sink);
-  assert.deepEqual(parse(a.chunks[0]!), driver.current());
+  assert.deepEqual(parse(a.chunks[0]!), { ...driver.current(), activityAgeMs: driver.activityAgeMs() });
 });
 
 test("上限を超えた接続は断られる。空きができれば入れる", () => {

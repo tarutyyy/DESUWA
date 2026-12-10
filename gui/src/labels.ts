@@ -1,7 +1,8 @@
 // 状態の、日本語の名前と色の系統。種類が増えたら、ここに足す(足し忘れは、型の検査で必ず落ちる)。
 import type { Activity, EngineState, Expression, LinkQuality, Mode } from "./types.ts";
 
-export type StateMessage = EngineState & { link: LinkQuality };
+// activityAgeMs: いまの動作に入ってから、コアが知らせを作るまでの経過(ミリ秒)。古いコアは送らないので、そのときは 0。
+export type StateMessage = EngineState & { link: LinkQuality; activityAgeMs: number };
 
 export type Tone = "gray" | "blue" | "green" | "orange" | "pink" | "red";
 export type Label = { text: string; tone: Tone };
@@ -45,5 +46,7 @@ export function parseState(data: string): StateMessage | null {
   // 知らない値でも、文字であれば受け取る(コアだけ先に新しくなっても、画面は動く)
   // link は、無い・知らない値なら ok(古いコアでも、画面は動く)。degraded のときだけ居眠りの条件になる
   const link: LinkQuality = (v as Record<string, unknown>).link === "degraded" ? "degraded" : "ok";
-  return { mode, activity, expression, link } as StateMessage;
+  const age = (v as Record<string, unknown>).activityAgeMs;
+  const activityAgeMs = typeof age === "number" && Number.isFinite(age) && age >= 0 ? age : 0;
+  return { mode, activity, expression, link, activityAgeMs } as StateMessage;
 }

@@ -8,8 +8,10 @@ import { createSseChannel } from "./sse-channel.ts";
 export { KEEPALIVE_MS, MAX_CONNECTIONS, MAX_PENDING_BYTES } from "./sse-channel.ts";
 export type { Sink } from "./sse-channel.ts";
 
-// 流す中身。link(Hermes・モデルへのつながりの調子)は、渡されたときだけ付く。エンジンの状態そのものは変えない。
-export type StatePayload = EngineState & { link?: LinkStatus };
+// 流す中身。activityAgeMs は、いまの動作に入ってからの経過(ミリ秒。送る時点のもの)。
+// 途中からつながった画面や、居眠りから戻った画面が、お茶などの一連の動きを、続きから始めるために使う。
+// link(Hermes・モデルへのつながりの調子)は、渡されたときだけ付く。エンジンの状態そのものは変えない。
+export type StatePayload = EngineState & { activityAgeMs: number; link?: LinkStatus };
 
 export function createStateStream(deps: {
   driver: Driver;
@@ -20,7 +22,10 @@ export function createStateStream(deps: {
   log?: (m: string) => void;
 }) {
   const link = deps.link;
-  const payload = (state: EngineState): StatePayload => (link ? { ...state, link: link.current() } : state);
+  const payload = (state: EngineState): StatePayload => {
+    const base = { ...state, activityAgeMs: deps.driver.activityAgeMs() };
+    return link ? { ...base, link: link.current() } : base;
+  };
   return createSseChannel<StatePayload>({
     name: "state-stream",
     eventName: "state",

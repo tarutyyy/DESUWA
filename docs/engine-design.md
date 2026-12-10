@@ -161,7 +161,7 @@ Hermes の通知(`hooks.outbound`)から**本文は取らない**。
 |---|---|---|
 | `POST /hook` | Hermes → コア | `hooks.outbound` の通知(署名つき)。`on_stream_delta` は購読しない |
 | `POST /events` | GUI → コア | `user.typing`、`user.idle`(入力中と無操作) |
-| `GET /state/stream` | コア → GUI | 状態の配信(SSE)。接続した直後に現在の状態を1回送り、変わるたびに、まるごと送る |
+| `GET /state/stream` | コア → GUI | 状態の配信(SSE)。接続した直後に現在の状態を1回送り、変わるたびに、まるごと送る。状態には、いまの動作に入ってからの経過 `activityAgeMs`(ミリ秒)が付く(画面が、お茶などの一連を続きから始めるため) |
 | 会話の窓口(発言を送る/お嬢様の言葉を受ける) | GUI ⇄ コア ⇄ Hermes | コアが Hermes の API(`/v1/runs` と `/events`)へ中継する |
 
 ### 方式の理由
