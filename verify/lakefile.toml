@@ -1,0 +1,14 @@
+name = "verify"
+defaultTargets = ["Idle", "conformance"]
+
+# 警告もエラーにする。sorry(証明の未完成)が残っていたら、ここで落ちる。
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "Idle"
+
+# TypeScript の実装との照らし合わせ用。標準入力から出来事の列を読み、Idle.present の答えを標準出力へ出す。
+[[lean_exe]]
+name = "conformance"
+root = "Conformance"
