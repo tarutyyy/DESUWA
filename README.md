@@ -1,5 +1,7 @@
 # DESUWA
 
+<p align="center"><img src="docs/images/ojousama.png" width="260" alt="お嬢様(OJOUSAMA)のイラスト"></p>
+
 [![deploy](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml/badge.svg)](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml)
 
 > **MVP(最小版)ができた段階の README です。** 見た目の整えなど、これからの作業で、書いてあることは変わります(最終更新: 2026-12-11)。
