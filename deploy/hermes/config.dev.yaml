@@ -4,6 +4,11 @@ model:
   default: mock-model
   base_url: http://fake-llm:9001/v1
   api_key: none
+# お嬢様の道具: 今日の天気(deploy/hermes/weather-mcp。箱の /opt/weather-mcp へ読み取り専用で見せる)
+mcp_servers:
+  weather:
+    command: node
+    args: ["/opt/weather-mcp/server.mjs"]
 hooks:
   outbound:
     - name: core

@@ -9,6 +9,7 @@ services:
     volumes: !override
       - hermes-data:/opt/data
       - ./deploy/hermes/config.dev.yaml:/seed/config.yaml:ro
+      - ./deploy/hermes/weather-mcp:/opt/weather-mcp:ro
     entrypoint:
       - sh
       - -c
