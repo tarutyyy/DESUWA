@@ -1,0 +1,98 @@
+// 天気の道具(deploy/hermes/weather-mcp)の試験。通信は偽物に差し替えるので、ネットも Docker も要らない。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+// @ts-expect-error 型のない .mjs
+import { todayWeather, umbrellaAdvice, describeCode, getJson } from "../../deploy/hermes/weather-mcp/weather.mjs";
+
+const forecast = (over: Record<string, unknown> = {}) => ({
+  current: { time: "2026-12-11T09:00" },
+  daily: {
+    time: ["2026-12-11"], weather_code: [63], temperature_2m_max: [13.4], temperature_2m_min: [5.2],
+    precipitation_probability_max: [90], precipitation_sum: [6],
+  },
+  hourly: {
+    precipitation_probability: Array.from({ length: 24 }, (_, h) => (h >= 12 && h < 15 ? 80 : 0)),
+    precipitation: Array.from({ length: 24 }, (_, h) => (h >= 12 && h < 15 ? 2 : 0)),
+  },
+  ...over,
+});
+const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
+
+test("傘の目安: 確率と量で3段階", () => {
+  assert.match(umbrellaAdvice(60, 0), /必要/);
+  assert.match(umbrellaAdvice(10, 2), /必要/);
+  assert.match(umbrellaAdvice(40, 0), /折りたたみ/);
+  assert.match(umbrellaAdvice(10, 0), /要りません/);
+});
+
+test("天気コードを日本語にする。知らないコードは「不明」", () => {
+  assert.equal(describeCode(0), "快晴");
+  assert.equal(describeCode(12345), "不明");
+});
+
+test("場所を省略すると赤羽の予報で、傘が必要と伝える", async () => {
+  const urls: string[] = [];
+  const text = await todayWeather(async (u: string) => { urls.push(u); return json(forecast()); });
+  assert.equal(urls.length, 1); // 地名検索はしない
+  assert.match(urls[0]!, /latitude=35\.78188/);
+  assert.match(text, /東京都北区赤羽/);
+  assert.match(text, /雨/);
+  assert.match(text, /最高 13℃ \/ 最低 5℃/);
+  assert.match(text, /昼\(12〜18時\) 80%/);
+  assert.match(text, /傘は必要です/);
+});
+
+test("過ぎた時間の雨は、傘の判断に入れない", async () => {
+  const f = forecast({ current: { time: "2026-12-11T18:00" } });
+  const text = await todayWeather(async () => json(f));
+  assert.match(text, /朝\(6〜12時\) \(過ぎました\)/);
+  assert.match(text, /傘は要りません/);
+});
+
+test("地名を指定すると、その場所を検索して使う。「市」を付けて探し直しもする", async () => {
+  const urls: string[] = [];
+  const text = await todayWeather(async (u: string) => {
+    urls.push(u);
+    if (u.includes("geocoding") && !u.includes("%E5%B8%82")) return json({});
+    if (u.includes("geocoding")) return json({ results: [{ name: "大阪市", admin1: "大阪府", latitude: 34.7, longitude: 135.5, timezone: "Asia/Tokyo" }] });
+    return json(forecast());
+  }, "大阪");
+  assert.match(text, /場所: 大阪府大阪市/);
+  assert.match(urls.at(-1)!, /latitude=34\.7/);
+});
+
+test("見つからない地名は、作り話にせず失敗にする", async () => {
+  await assert.rejects(todayWeather(async () => json({}), "どこでもない場所"), /見つかりませんでした/);
+});
+
+test("通信に失敗したら1回だけやり直す。2回続けて失敗したら失敗にする", async () => {
+  let n = 0;
+  const flaky = async () => (++n === 1 ? json({}, 503) : json({ ok: 1 }));
+  assert.deepEqual(await getJson(flaky, "u"), { ok: 1 });
+  assert.equal(n, 2);
+  n = 0;
+  await assert.rejects(getJson(async () => { n++; return json({}, 500); }, "u"), /HTTP 500/);
+  assert.equal(n, 2);
+});
+
+test("MCP サーバー: 道具を一覧し、失敗は isError で正直に返す(行ごとの JSON)", async () => {
+  const file = fileURLToPath(new URL("../../deploy/hermes/weather-mcp/server.mjs", import.meta.url));
+  const child = spawn("node", [file], { stdio: ["pipe", "pipe", "inherit"] });
+  const lines: any[] = [];
+  let buf = "";
+  child.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { lines.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
+  const send = (m: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...m })}\n`);
+  const reply = async (id: number) => { for (let i = 0; i < 200; i++) { const r = lines.find((l) => l.id === id); if (r) return r; await new Promise((r) => setTimeout(r, 10)); } throw new Error("返事なし"); };
+  try {
+    send({ id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } });
+    send({ method: "notifications/initialized" });
+    send({ id: 2, method: "tools/list" });
+    assert.equal((await reply(1)).result.protocolVersion, "2025-03-26");
+    assert.equal((await reply(2)).result.tools[0].name, "get_today_weather");
+    send({ id: 3, method: "tools/call", params: { name: "nope" } });
+    assert.equal((await reply(3)).error.code, -32602);
+    assert.equal(lines.length, 3); // 通知(id なし)には返さない
+  } finally { child.kill(); }
+});
