@@ -119,7 +119,7 @@ const READ_BOOK_RISE = 34, READ_BOOK_SINK = 18; // 本も同じ(px)
 // おやつの一連の動きの時刻表(秒)。モック docs/mock/props.html と同じ。運ぶ・目・退場の時刻は、お茶と同じ(TEA_*)。
 const SNACK_BITE1: [number, number] = [4.0, 4.3], SNACK_BITE2: [number, number] = [5.4, 5.7]; // かじった跡が現れる
 const SNACK_NIB1: [number, number] = [3.7, 4.3], SNACK_NIB2: [number, number] = [5.1, 5.7]; // かじる瞬間、ぎゅっと小さくなる
-const SNACK_PLATE: [number, number] = [700, 812], SNACK_REST: [number, number] = [700, 812 - 24 * 1.3], SNACK_MOUTH: [number, number] = [590, 800]; // 皿 / 皿の上のピンクの中心 / 口もとの中心
+const SNACK_PLATE: [number, number] = [700, 812], SNACK_REST: [number, number] = [700 - 30 * 1.3, 812 - 6 * 1.3], SNACK_MOUTH: [number, number] = [590, 800]; // 皿 / 皿の上のピンクの中心 / 口もとの中心
 const SNACK_SCALE = 1.3;
 const SNACK_TILT = (-10 * Math.PI) / 180; // 口もとで、少し傾く
 // 調べる・書くは、動作が続くあいだ繰り返す。モック docs/mock/props.html と同じ。
@@ -296,7 +296,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           macX: lerp(SNACK_REST[0], SNACK_MOUTH[0], lift),
           macY: lerp(SNACK_REST[1] + bob, SNACK_MOUTH[1], lift) - Math.sin(Math.PI * lift) * 36,
           macTilt: SNACK_TILT * lift, macScale: SNACK_SCALE * (1 - 0.05 * nib),
-          bite1: 15 * ease5(seg(nseq, SNACK_BITE1)), bite2: 14 * ease5(seg(nseq, SNACK_BITE2)), time: nseq,
+          bite1: 20 * ease5(seg(nseq, SNACK_BITE1)), bite2: 18 * ease5(seg(nseq, SNACK_BITE2)), time: nseq,
         };
       }
       // 調べる: 左の目に虫めがねを押しあてて、ゆっくりのぞき込む(目・体の呼吸と一緒に動く)

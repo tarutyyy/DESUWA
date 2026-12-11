@@ -251,12 +251,12 @@ test("おやつ: 皿とマカロンが現れ、口もとへ運び、2 口かじ�
   const r = run(() => snackOn, 14);
   const at = (s: number) => r.find((x) => x.t >= s)!.p.snack;
   assert.ok(at(0.01)!.vis < 0.05);
-  assert.ok(at(1.2)!.vis > 0.99 && at(1.2)!.macX === 700 && at(1.2)!.bite1 === 0);
+  assert.ok(at(1.2)!.vis > 0.99 && Math.abs(at(1.2)!.macX - 661) < 1 && at(1.2)!.bite1 === 0);
   assert.ok(at(4.0)!.macX < 600 && at(4.0)!.macTilt < 0); // 口もとへ
-  assert.ok(at(4.5)!.bite1 > 14.9 && at(4.5)!.bite2 === 0); // 1 口目
-  assert.ok(at(6.0)!.bite2 > 13.9); // 2 口目
-  assert.ok(at(9.3)!.macX > 699 && Math.abs(at(9.3)!.macTilt) < 1e-9); // 皿へ戻った(かじった跡は残る)
-  assert.ok(at(9.3)!.bite2 > 13.9);
+  assert.ok(at(4.5)!.bite1 > 19.9 && at(4.5)!.bite2 === 0); // 1 口目
+  assert.ok(at(6.0)!.bite2 > 17.9); // 2 口目
+  assert.ok(at(9.3)!.macX > 660 && Math.abs(at(9.3)!.macTilt) < 1e-9); // 皿へ戻った(かじった跡は残る)
+  assert.ok(at(9.3)!.bite2 > 17.9);
   assert.equal(at(12), null);
   assert.equal(at(13.9), null);
 });
