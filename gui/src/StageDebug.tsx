@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { ACTIVITY_LABELS, EXPRESSION_LABELS } from "./labels.ts";
 import { Stage } from "./Stage.tsx";
+import { SvgCharacter } from "./SvgCharacter.tsx";
 import { DEFAULT_PLACEMENT, valuesFor } from "./stage.ts";
 import { COMBINATION_COUNT, stateOf } from "./stageDebug.ts";
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
 import type { Activity, Expression } from "./types.ts";
 
-// 開発用: エンジンを通さずに、動作・表情・居眠り・置き場所を手で選んで、舞台を見る(`/#stage`)。
+// 開発用: エンジンを通さずに、動作・表情・居眠り・×× の目・置き場所を手で選んで、舞台を見る(`/#stage`)。既定は本物の絵(SVG)。
 export function StageDebug() {
   const [activity, setActivity] = useState<Activity>("tea");
   const [expression, setExpression] = useState<Expression>("neutral");
   const [dozing, setDozing] = useState(false);
   const [faint, setFaint] = useState(false);
+  const [svg, setSvg] = useState(true); // 本物の絵(SVG)で見る。外すと仮の図形
   const [placement, setPlacement] = useState(DEFAULT_PLACEMENT);
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const state = stateOf(activity, expression);
@@ -32,7 +34,7 @@ export function StageDebug() {
   return (
     <main className="dbg">
       <h1>舞台の確認(開発用)</h1>
-      <div className="dbg-stage"><Stage state={state} dozing={dozing} faint={faint} placement={placement} /></div>
+      <div className="dbg-stage"><Stage state={state} dozing={dozing} faint={faint} placement={placement} character={svg ? SvgCharacter : undefined} size={svg ? 280 : undefined} /></div>
       <fieldset><legend>していること</legend>
         {ACTIVITIES.map((a) => (
           <label key={a}><input type="radio" name="activity" checked={activity === a} onChange={() => pick(a, expression)} />{ACTIVITY_LABELS[a].text}</label>
@@ -46,6 +48,9 @@ export function StageDebug() {
       <fieldset><legend>居眠り(回線の不調。上から重ねる)</legend>
         <label><input type="checkbox" checked={dozing} onChange={(ev) => setDozing(ev.target.checked)} />居眠りにする</label>
         <label><input type="checkbox" checked={faint} onChange={(ev) => setFaint(ev.target.checked)} />×× の目にする</label>
+      </fieldset>
+      <fieldset><legend>絵</legend>
+        <label><input type="checkbox" checked={svg} onChange={(ev) => setSvg(ev.target.checked)} />本物の絵(SVG)で見る</label>
       </fieldset>
       <fieldset><legend>置き場所(動作とは別の値)</legend>
         {slider("x", 0, 1, 0.05)}{slider("y", 0.3, 1, 0.05)}{slider("scale", 0.3, 1.5, 0.05)}
