@@ -1,6 +1,6 @@
 # DESUWA
 
-> **暫定版の README です。** 開発の途中で、書いてあることは今後変わります(最終更新: 2026-12-09)。
+> **暫定版の README です。** 開発の途中で、書いてあることは今後変わります(最終更新: 2026-12-11)。
 
 AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の姿**を与えるアプリですわ。
 
@@ -8,7 +8,7 @@ AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の
 お嬢様の動きが、AI の実際の動きと連動していることが、このアプリの核心ですわ。
 
 - プロジェクト名は **DESUWA**、アプリの中のキャラクターは **OJOUSAMA(お嬢様)** ですわ。
-- 現状は **絵のない試作段階**(文字と四角の画面)です。キャラクターの絵とアニメーションはこれからですわ。
+- 現状は **MVP の仕上げの段階**ですわ。キャラクターは **SVG の絵**で、体の動きと表情をコードで動かしています(Rive は使いません: [docs/pose-layer.md](docs/pose-layer.md))。見た目の整えは、これからですの。
 
 ## できること(現時点)
 
@@ -17,7 +17,7 @@ AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の
 | 放っておく | お茶・読書・お菓子・窓の外、の動作が切り替わりながら続く(AI は使わない) |
 | 話しかける | 入力中はお嬢様が聞く姿勢になり、送信すると返事が少しずつ表示される |
 | 調べものを頼む | AI がツールを使っている間、「調べる」「書く」「作業」の状態になる |
-| 失敗 | 作業が失敗すると「困り」の表情になる |
+| 失敗 | 作業が失敗すると「困り」の表情になる。Hermes やモデルの調子が悪いときは、×× の目になる |
 | 会話の終わり | 「バイバイ、またあとでね」、または約 60 秒の無操作で待機中に戻る |
 | 常時運用 | ミニ PC で自動起動・自動復帰。Tailscale 経由で、家でも外出先でもブラウザから見られる |
 
@@ -34,7 +34,7 @@ Hermes Agent(頭脳) ──通知──▶ コア ──状態──▶ GUI(ブ�
 | **Hermes Agent** | 会話とツールの実行をする AI エージェント(v0.23.6、公式 Docker イメージ) |
 | **コア**(`core/`) | Hermes の通知を受け取り、会話を中継し、画面へ状態を配る。TypeScript、Node 24 |
 | **エンジン**(`core/src/engine/`) | 「出来事と時間」から「お嬢様の状態」を決める部分。**AI を使わない**ので、軽くて、テストしやすい |
-| **GUI**(`gui/`) | ブラウザで見る画面。React + TypeScript + Vite。コアが配信する。差し替えられる作り |
+| **GUI**(`gui/`) | ブラウザで見る画面。React + TypeScript + Vite。コアが配信する。絵は SVG(`character/` から書き出す) |
 
 お嬢様の状態は、次の 3 つで表しますわ。
 
@@ -87,7 +87,7 @@ cd core && npm test                               # コア・エンジン
 cd gui && npm test                          # 画面
 ```
 
-文字だけで会話できる確認用の道具(`core/dev/chat.ts`)や、受け入れの場面を通しで確かめる `npm run e2e` もありますわ。
+画面の確認用ページ(開発中は `/#stage`。状態と絵を手で動かして見られる)や、文字だけで会話できる確認用の道具(`core/dev/chat.ts`)や、受け入れの場面を通しで確かめる `npm run e2e` もありますわ。
 
 ## 本番(ミニ PC)
 
@@ -102,6 +102,7 @@ Ubuntu Server のミニ PC で、Docker compose により常駐させますわ(`
 ./deploy/update.sh            # 更新する
 ```
 
+- 運用の手順(更新・ログ・異常時の動き・安全の確認): [docs/operations.md](docs/operations.md)
 - 使用量の確認: `deploy/usage.sh`
 - お嬢様の人格設定: [deploy/hermes/SOUL.md](deploy/hermes/SOUL.md)
 
@@ -123,9 +124,9 @@ compose.yaml / compose.dev.yaml   本番と開発の構成
 | 1 | エンジン(AI を使わない状態の決定) | 完了 |
 | 2 | コアの骨格(通知の受信、状態の配信) | 完了 |
 | 3 | 会話の中継 | 完了 |
-| 4 | GUI(絵なし) | 完了 |
-| 5 | ミニ PC への配置、実モデルでの通し確認 | ほぼ完了 |
-| 6 | 絵とアニメーション | これから(方向性を検討中: [docs/design-direction.md](docs/design-direction.md)) |
+| 4 | GUI | 完了 |
+| 5 | ミニ PC への配置、実モデルでの通し確認 | 完了(MVP に含めないこと: [docs/memo/post-mvp.md](docs/memo/post-mvp.md)) |
+| 6 | 絵とアニメーション | 進行中(SVG の絵と姿勢の層は動いている。小物はお茶・読書まで。おやつ・窓の外は後回し: [docs/memo/idle-props-later.md](docs/memo/idle-props-later.md)) |
 | 7 | 仕上げ | これから |
 
 詳しくは [docs/phases.md](docs/phases.md) をご覧くださいまし。
@@ -145,7 +146,8 @@ compose.yaml / compose.dev.yaml   本番と開発の構成
 | [docs/phases.md](docs/phases.md) | フェーズごとの作業と結果 |
 | [docs/spike-hermes-observation.md](docs/spike-hermes-observation.md) | Hermes の動きの調査 |
 | [docs/spike-hermes-docker.md](docs/spike-hermes-docker.md) | Docker 運用の調査 |
-| [docs/design-direction.md](docs/design-direction.md) | 見た目の方向性(検討中) |
+| [docs/design-direction.md](docs/design-direction.md) | 見た目の方向性(Rive の記述は古い) |
+| [docs/operations.md](docs/operations.md) | 運用の手順 |
 
 ## ライセンス
 

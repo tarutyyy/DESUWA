@@ -1,0 +1,56 @@
+# 運用の手順
+
+ミニ PC(Ubuntu Server)で動かす DESUWA の、日々の扱い方。最終更新: 2026-12-11。
+
+## 見る
+
+- 画面: `http://m720q.tail9310d1.ts.net/`(Tailscale につながった自分の端末から)
+- 元気かどうか: `curl http://m720q.tail9310d1.ts.net/health` が `{"status":"ok"}` を返す
+
+## 更新する
+
+main に push すると、CI が試験(核・画面・Lean の検証)を通し、通ればミニ PC が自動で更新される。手で行うなら、ミニ PC で:
+
+```bash
+~/DESUWA/deploy/update.sh --check   # 何をするかだけ見る
+~/DESUWA/deploy/update.sh           # 更新する
+```
+
+## ログを見る(ミニ PC へ ssh して)
+
+```bash
+docker logs desuwa-core-1 --since 10m 2>&1 | grep -E "^(state|hook|link):"   # 状態・通知・回線の調子
+docker logs desuwa-hermes-1 --since 10m 2>&1 | tail -40                      # Hermes
+docker exec desuwa-hermes-1 sh -c 'grep -i tool /opt/data/logs/agent.log | tail -30'   # Hermes が呼んだ道具
+```
+
+会話の本文は、核のログには出ない。`access:` の行は、道筋と端末名の先頭 60 文字だけ。
+
+## 使用量を見る
+
+```bash
+~/DESUWA/deploy/usage.sh      # 契約の枠と、直近 1 日の会話の量
+```
+
+## 異常のときの動き(開発環境で確認済み: 2026-12-11)
+
+| 起きたこと | 画面・状態 | 復帰 |
+|---|---|---|
+| Hermes が止まる | 話しかけると返事は失敗し、困り顔。約 10 秒で ×× の目 | Hermes が戻り、次の返事が成功すると戻る。何も話さなくても、5 分で戻る |
+| 作業の途中で Hermes が落ちる | 返事の失敗と同時に、「作業」が終わる | 同上 |
+| 核が止まる・再起動する | 約 1 秒後に「うとうとしていましたわ」 | 核が戻ると約 2 秒で自動で戻る |
+| ミニ PC を再起動 | 画面は約 46 秒届かない | 人の操作なしで戻る(2026-12-10 確認) |
+
+`link: 不調` の行が出たら、Hermes の `/health` が 2 回続けて失敗したか、返事が失敗している。
+
+## 安全の前提
+
+- 公開は Tailscale の中だけ(`tailscale serve`。`funnel` は使わない)。核はホストの 127.0.0.1 にだけ開く。Hermes の箱は、ホストへ公開しない。
+- 画面と会話は、認証なし。Tailscale につながれる端末なら、読み書きできる。この端末(ミニ PC)を、ほかの人と共有しない。
+- `/chat` と `/events` は、`Content-Type: application/json` の送信だけ受ける(別サイトのページから勝手に送られるのを防ぐ)。
+- `.env`(`API_SERVER_KEY`・`HOOK_SECRET`)は、権限 600。Git に入れない。
+- Hermes は `terminal` の道具を持つ。会話の送り手は、旦那様だけの前提。web 検索を足すときは、検索結果の中の指示に従う危険に注意する。
+
+## MVP のあとに回したこと
+
+[docs/memo/post-mvp.md](memo/post-mvp.md) を見る(web 検索、24 時間の試験、使用量の確認、ログを見る道具)。
