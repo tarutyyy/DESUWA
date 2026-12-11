@@ -15,6 +15,9 @@ export type CharacterValues = {
   happy: number; // 0〜1。目が弧になる(喜び)
   tea: boolean; // お茶の動作の間 true。カップ一式の登場から退場までの一連(時刻表は pose.ts)は、絵の側が持つ
   read: boolean; // 読書の動作の間 true。ローネットと本の登場から退場までの一連(時刻表は pose.ts)は、絵の側が持つ
+  snack: boolean; // おやつの動作の間 true。皿とマカロンの登場から退場までの一連(時刻表は pose.ts)は、絵の側が持つ
+  research: boolean; // 調べるの動作の間 true。虫めがねと紙。動作が続くあいだ、動き続ける(絵の側)
+  write: boolean; // 書くの動作の間 true。紙と羽根ペン。動作が続くあいだ、書き続ける(絵の側)
   faint: boolean; // ×× の目(Hermes かモデルの調子が悪いとき)。目を閉じず、ばってんにする
   sceneSec: number; // いまの動作に入ってからの経過(秒)。お茶・読書の一連を、途中から(居眠りから戻ったとき、途中からつないだとき)続きから始めるために、絵の側が使う
 };
@@ -36,7 +39,7 @@ export const LOOK_BY_ACTIVITY: Record<Activity, Look> = {
   window: { lookX: -0.9, lookY: -0.35, bodyMotion: "breath" },
   listening: { lookX: 0, lookY: 0.05, bodyMotion: "breath" },
   speaking: { lookX: 0.1, lookY: 0, bodyMotion: "shake" },
-  research: { lookX: 0, lookY: 0.12, bodyMotion: "breath" },
+  research: { lookX: 0.55, lookY: 0.45, bodyMotion: "breath" },
   write: { lookX: 0.2, lookY: 0.55, bodyMotion: "breath" },
   task: { lookX: 0, lookY: -0.15, bodyMotion: "breath" },
 };
@@ -55,12 +58,12 @@ const NEUTRAL_LOOK: Look = { lookX: 0, lookY: 0, bodyMotion: "breath" };
 // thinking = 送ったあと、最初の言葉をまだ待っている間(吹き出しの「…」)。エンジンはこの間も「お話中」だが、まだ話していないので、体は揺らさず、右上を眺めて思案する。
 export const THINKING_LOOK: Look = { lookX: 0.8, lookY: -0.8, bodyMotion: "breath" };
 export function valuesFor(state: EngineState | null, dozing: boolean, thinking = false, sceneSec = 0, faint = false): CharacterValues {
-  if (faint && !dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.1, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, faint: true, sceneSec: 0 };
-  if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0, tea: false, read: false, faint: false, sceneSec: 0 };
-  if (thinking && state?.mode === "talk") return { ...THINKING_LOOK, eyeOpen: 1, ...FACE_BY_EXPRESSION.neutral, tea: false, read: false, faint: false, sceneSec: 0 };
+  if (faint && !dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.1, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, snack: false, research: false, write: false, faint: true, sceneSec: 0 };
+  if (dozing) return { bodyMotion: "breath", lookX: 0, lookY: 0.2, eyeOpen: 0, worry: 0, happy: 0, tea: false, read: false, snack: false, research: false, write: false, faint: false, sceneSec: 0 };
+  if (thinking && state?.mode === "talk") return { ...THINKING_LOOK, eyeOpen: 1, ...FACE_BY_EXPRESSION.neutral, tea: false, read: false, snack: false, research: false, write: false, faint: false, sceneSec: 0 };
   const look = state && Object.hasOwn(LOOK_BY_ACTIVITY, state.activity) ? LOOK_BY_ACTIVITY[state.activity] : NEUTRAL_LOOK;
   const face = state && Object.hasOwn(FACE_BY_EXPRESSION, state.expression) ? FACE_BY_EXPRESSION[state.expression] : FACE_BY_EXPRESSION.neutral;
-  return { ...look, eyeOpen: 1, ...face, tea: state?.activity === "tea", read: state?.activity === "read", faint: false, sceneSec: Math.max(0, sceneSec) };
+  return { ...look, eyeOpen: 1, ...face, tea: state?.activity === "tea", read: state?.activity === "read", snack: state?.activity === "snack", research: state?.activity === "research", write: state?.activity === "write", faint: false, sceneSec: Math.max(0, sceneSec) };
 }
 
 // 置き場所を、CSS の位置にする。足もとの中心を、(x, y)に合わせて、倍率をかける。

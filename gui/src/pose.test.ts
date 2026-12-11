@@ -4,7 +4,7 @@ import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, faint: false, sceneSec: 0 };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, snack: false, research: false, write: false, faint: false, sceneSec: 0 };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
