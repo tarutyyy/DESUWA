@@ -2,8 +2,6 @@
 
 <p align="center"><img src="docs/images/ojousama.png" width="260" alt="お嬢様(OJOUSAMA)のイラスト"></p>
 
-<p align="center"><img src="docs/images/ojousama-idle.gif" width="360" alt="お嬢様が、お茶を飲み、そのあと読書をする様子(動く絵)"><br><sub>待機中の動作(お茶 → 読書)。画面の確認用ページを録画したものですわ。</sub></p>
-
 [![deploy](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml/badge.svg)](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml)
 
 > **MVP(最小版)ができた段階の README です。** 見た目の整えなど、これからの作業で、書いてあることは変わります(最終更新: 2026-12-11)。
@@ -15,6 +13,8 @@ AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の
 
 - プロジェクト名は **DESUWA**、アプリの中のキャラクターは **OJOUSAMA(お嬢様)** ですわ。
 - 現状は **MVP の仕上げの段階**ですわ。キャラクターは **SVG の絵**で、体の動きと表情をコードで動かしています(Rive は使いません: [docs/pose-layer.md](docs/pose-layer.md))。見た目の整えは、これからですの。
+
+<p align="center"><img src="docs/images/ojousama-idle.gif" width="360" alt="お茶、読書、うたたね、喜び、困り、虫めがねで調べる、と順に動くお嬢様"><br><sub>わたくしはこんな風に振舞えますの</sub></p>
 
 ## できること(現時点)
 
