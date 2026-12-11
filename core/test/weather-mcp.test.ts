@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 // @ts-expect-error 型のない .mjs
-import { todayWeather, fetchToday, formatToday, umbrellaAdvice, describeCode, getJson } from "../../deploy/hermes/weather-mcp/weather.mjs";
+import { todayWeather, fetchToday, formatToday, umbrellaAdvice, describeCode, describeMetSymbol, normalizePlace, getJson } from "../../deploy/hermes/weather-mcp/weather.mjs";
 
 const forecast = (over: Record<string, unknown> = {}) => ({
   current: { time: "2026-12-11T09:00" },
@@ -41,14 +41,16 @@ test("場所を省略すると赤羽の予報で、傘が必要と伝える", as
   assert.match(text, /雨/);
   assert.match(text, /最高 13℃ \/ 最低 5℃/);
   assert.match(text, /昼\(12〜18時\) 80%/);
+  assert.match(text, /データ元: Open-Meteo\n?/);
   assert.match(text, /傘は必要です/);
 });
 
 test("層を分ける: 取得はデータを返し、文章はそのデータだけから作る", async () => {
   const w = await fetchToday(async () => json(forecast()));
   assert.deepEqual(w, {
-    place: "東京都北区赤羽", date: "2026-12-11", nowHour: 9, weather: "雨", tempMax: 13, tempMin: 5,
-    rainProbMax: 80, rainMm: 6, bands: { morning: 0, noon: 80, night: 0 }, umbrella: "傘は必要です",
+    place: "東京都北区赤羽", date: "2026-12-11", nowHour: 9, weather: "雨", tempMax: 13, tempMin: 5, tempRestOnly: false,
+    rainProbMax: 80, rainMm: 6, bands: { morning: { prob: 0, mm: 0 }, noon: { prob: 80, mm: 6 }, night: { prob: 0, mm: 0 } },
+    umbrella: "傘は必要です", source: "Open-Meteo", fellBack: false,
   });
   assert.match(formatToday({ ...w, bands: { ...w.bands, morning: null } }), /朝\(6〜12時\) \(過ぎました\)/);
 });
@@ -147,4 +149,67 @@ test("施設名(京セラドーム大阪)は国土地理院で採らず、外国
     return json(forecast());
   }, "大阪");
   assert.match(text, /場所: パリ\(フランス\)\n/);
+});
+
+test("地名の正規化: 全角・空白・「の天気」などの付け足しを取る", () => {
+  assert.equal(normalizePlace("　埼玉県 富士見市の天気は？"), "埼玉県富士見市");
+  assert.equal(normalizePlace("渋谷区周辺"), "渋谷区");
+  assert.equal(normalizePlace("「大阪市」"), "大阪市");
+  assert.equal(normalizePlace("New York"), "New York");
+  assert.equal(normalizePlace("Ｏｓａｋａ"), "Osaka");
+  assert.equal(normalizePlace("   "), "");
+});
+
+// MET Norway の偽の予報。UTC の時刻で、日本(+9時間)の 2026-12-11 の 9時台から先を作る。
+const met = (rainAtJst = -1) => ({
+  properties: {
+    timeseries: Array.from({ length: 24 }, (_, i) => {
+      const utc = new Date(Date.UTC(2026, 11, 11, 0, 0) + i * 3600_000); // JST 9時〜翌8時
+      const jstHour = (utc.getUTCHours() + 9) % 24;
+      const rainy = jstHour === rainAtJst;
+      return {
+        time: utc.toISOString(),
+        data: { instant: { details: { air_temperature: 8 + (i % 6) } }, next_1_hours: { summary: { symbol_code: rainy ? "rain" : "cloudy" }, details: { precipitation_amount: rainy ? 2 : 0 } } },
+      };
+    }),
+  },
+});
+const NOW = new Date("2026-12-11T00:30:00Z"); // 日本の 9時半
+
+test("第1のデータ元(Open-Meteo)が落ちたら、MET Norway を使う。降水確率は無いので、雨量で傘を決める", async () => {
+  const agents: unknown[] = [];
+  const w = await fetchToday(async (u: string, o: any) => {
+    if (u.includes("open-meteo")) return json({}, 503);
+    agents.push(o?.headers?.["User-Agent"]);
+    return json(met(15));
+  }, undefined, { now: NOW });
+  assert.equal(w.source, "MET Norway");
+  assert.equal(w.fellBack, true);
+  assert.equal(w.rainProbMax, null);
+  assert.equal(w.rainMm, 2);
+  assert.equal(w.umbrella, "傘は必要です");
+  assert.equal(w.weather, "雨");
+  assert.equal(w.bands.noon.prob, null);
+  assert.match(String(agents[0]), /^desuwa-weather\//); // 規約どおり、User-Agent を付ける
+  const text = formatToday(w);
+  assert.match(text, /データ元: MET Norway\(第1のデータ元が使えなかったため/);
+  assert.match(text, /雨量 2mm/);
+  assert.match(text, /これからの気温\(過ぎた時間は含まない\)/);
+});
+
+test("雨が降らない日は、MET Norway でも傘は要りません", async () => {
+  const w = await fetchToday(async (u: string) => (u.includes("open-meteo") ? json({}, 500) : json(met())), undefined, { now: NOW });
+  assert.equal(w.umbrella, "傘は要りません");
+  assert.equal(w.weather, "曇り");
+});
+
+test("すべてのデータ元が失敗したら、理由をまとめて失敗にする", async () => {
+  await assert.rejects(fetchToday(async () => json({}, 500), undefined, { now: NOW }), /どのデータ元からも取れませんでした.*Open-Meteo.*MET Norway/);
+});
+
+test("MET Norway の記号を日本語にする", () => {
+  assert.equal(describeMetSymbol("lightrainshowers_day"), "弱いにわか雨");
+  assert.equal(describeMetSymbol("heavysnow"), "強い雪");
+  assert.equal(describeMetSymbol("rainandthunder"), "雷雨");
+  assert.equal(describeMetSymbol("partlycloudy_night"), "薄曇り");
 });
