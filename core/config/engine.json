@@ -1,1 +1,3 @@
-{}
+{
+  "toolKinds": { "mcp__weather__get_today_weather": "research" }
+}

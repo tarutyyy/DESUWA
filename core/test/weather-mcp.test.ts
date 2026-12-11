@@ -96,3 +96,10 @@ test("MCP サーバー: 道具を一覧し、失敗は isError で正直に返�
     assert.equal(lines.length, 3); // 通知(id なし)には返さない
   } finally { child.kill(); }
 });
+
+test("設定: 天気の道具は「調べる」動作になる(組み込みの表では「作業」)", async () => {
+  const { loadConfig } = await import("../src/engine/config.ts");
+  const { makeClassifier } = await import("../src/engine/kinds.ts");
+  const cfg = loadConfig(fileURLToPath(new URL("../config/engine.json", import.meta.url)));
+  assert.equal(makeClassifier(cfg.toolKinds).classify("mcp__weather__get_today_weather"), "research");
+});
