@@ -5,8 +5,11 @@ import type { ArtItem, ArtNode } from "./characterArt.ts";
 import { ReadingSet } from "./ReadingSet.tsx";
 import { BOOK_OPEN, bookMarkup, bookOrigin, DEFAULT_SHAPE } from "./readingBook.ts";
 import type { BookShape } from "./readingBook.ts";
+import { ResearchSet } from "./ResearchSet.tsx";
+import { SnackSet } from "./SnackSet.tsx";
 import { TeaSet } from "./TeaSet.tsx";
 import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
+import { WriteSet } from "./WriteSet.tsx";
 import type { Pose } from "./pose.ts";
 import type { CharacterValues } from "./stage.ts";
 
@@ -63,7 +66,7 @@ function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
   set("Eyes", "transform", `translate(${num(p.eyeX)} ${num(p.eyeY)})`);
   for (const [name, w] of [["LeftEye", p.worryL], ["RightEye", p.worryR]] as const) {
     const b = at(name);
-    set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(w))}) scale(1 ${num(p.eyeOpen)})`);
+    set(name, "transform", `translate(${num(b.x)} ${num(b.y)}) rotate(${num(deg(w))}) scale(${num(name === "LeftEye" ? p.leftEyeZoom : 1)} ${num(p.eyeOpen * (name === "LeftEye" ? p.leftEyeZoom : 1))})`);
     set(name, "opacity", num(p.eyeVis));
   }
   set("LeftEyeHappy", "opacity", num(p.happy)); set("RightEyeHappy", "opacity", num(p.happy));
@@ -74,6 +77,26 @@ function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
     set("TeaSaucer", "transform", `translate(${num(tea.saucerX)} ${num(tea.saucerY)}) scale(${num(tea.saucerScale)})`);
     set("TeaCup", "transform", `translate(${num(tea.cupX)} ${num(tea.cupY)}) rotate(${num(deg(tea.cupTilt))}) scale(${num(tea.cupScale)})`);
     set("TeaSteam", "opacity", num(tea.steam));
+  }
+  const sn = p.snack;
+  set("SnackSet", "opacity", num(sn?.vis ?? 0));
+  if (sn) {
+    set("SnackPlate", "transform", `translate(${num(sn.plateX)} ${num(sn.plateY)}) scale(${num(sn.plateScale)})`);
+    set("SnackMacaron", "transform", `translate(${num(sn.macX)} ${num(sn.macY)}) rotate(${num(deg(sn.macTilt))}) scale(${num(sn.macScale)})`);
+    set("SnackBite1", "r", num(sn.bite1)); set("SnackBite2", "r", num(sn.bite2));
+  }
+  const rs = p.research;
+  set("ResearchSet", "opacity", num(rs?.vis ?? 0));
+  if (rs) {
+    set("ResearchGlass", "transform", `translate(${num(rs.glassX)} ${num(rs.glassY)}) scale(${num(rs.glassScale)})`);
+  }
+  const wr = p.write;
+  set("WriteSet", "opacity", num(wr?.vis ?? 0));
+  if (wr) {
+    set("WritePaper", "transform", `translate(${num(wr.paperX)} ${num(wr.paperY)}) rotate(-8) scale(1.6)`);
+    set("WriteLines", "opacity", num(wr.inkVis));
+    wr.lines.forEach((p01, k) => set(`WriteLine${k}`, "stroke-dashoffset", num(100 * (1 - p01))));
+    set("WriteQuill", "transform", `translate(${num(wr.quillX)} ${num(wr.quillY)}) rotate(-34) scale(-3 3)`); // 3 倍。左右を逆にして、羽根を左へ(右手から伸びる)。体の下のほうを横切る
   }
   const rd = p.reading;
   set("ReadLorgnette", "opacity", num(rd?.lorgnetteVis ?? 0));
@@ -121,5 +144,5 @@ export function SvgCharacter({ values, clock, onFrame, bookShape }: { values: Ch
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /><ReadingSet /></svg>;
+  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /><SnackSet /><ResearchSet /><WriteSet /><ReadingSet /></svg>;
 }

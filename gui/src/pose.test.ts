@@ -4,7 +4,7 @@ import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, faint: false, sceneSec: 0 };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, snack: false, research: false, write: false, faint: false, sceneSec: 0 };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
@@ -243,4 +243,73 @@ test("×× の目: 開いた目をいったん消して(何も出ない状態を
   assert.equal(last.eyeVis, 0);
   assert.equal(last.happy, 0);
   assert.ok(frames.some(({ p: f }) => f.faint === 0 && f.eyeVis === 0), "空白の瞬間がある");
+});
+
+// ---- おやつ ----
+const snackOn = { ...base, snack: true, lookX: 0.8, lookY: 0.4 }; // おやつの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("おやつ: 皿とマカロンが現れ、口もとへ運び、2 口かじって、皿へ戻り、消える(1回だけ)", () => {
+  const r = run(() => snackOn, 14);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.snack;
+  assert.ok(at(0.01)!.vis < 0.05);
+  assert.ok(at(1.2)!.vis > 0.99 && Math.abs(at(1.2)!.macX - 666.2) < 1 && at(1.2)!.bite1 === 0);
+  assert.ok(at(4.0)!.macX < 600 && at(4.0)!.macTilt < 0); // 口もとへ
+  assert.ok(at(4.5)!.bite1 > 19.9 && at(4.5)!.bite2 === 0); // 1 口目
+  assert.ok(at(6.0)!.bite2 > 17.9); // 2 口目
+  assert.ok(at(9.3)!.macX > 665 && Math.abs(at(9.3)!.macTilt) < 1e-9); // 皿へ戻った(かじった跡は残る)
+  assert.ok(at(9.3)!.bite2 > 17.9);
+  assert.equal(at(12), null);
+  assert.equal(at(13.9), null);
+});
+
+test("おやつ: 目はお茶と同じ(閉じる → 笑顔 → 元の目)。途中で別の動作になったらしまう", () => {
+  const r = run(() => snackOn, 12);
+  const eye = (s: number) => r.find((x) => x.t >= s)!.p;
+  assert.ok(eye(1).eyeVis > 0.99);
+  assert.ok(eye(5).eyeVis > 0.99 && Math.abs(eye(5).eyeOpen - MIN_OPEN) < 1e-9);
+  assert.ok(eye(8.5).happy > 0.99);
+  assert.ok(eye(10.6).eyeVis > 0.99 && eye(10.6).happy === 0);
+  const r2 = run((t) => ({ ...base, snack: t < 5 }), 7);
+  assert.ok(r2.find((x) => x.t >= 4.9)!.p.snack !== null);
+  assert.equal(r2.find((x) => x.t >= 5.6)!.p.snack, null);
+});
+
+// ---- 調べる ----
+const researchOn = { ...base, research: true, lookX: 0, lookY: 0.12 }; // 調べるの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("調べる: 虫めがねが現れ、動作が続くあいだ、左の目にあてたまま。終わると、しまう", () => {
+  const r = run((t) => ({ ...researchOn, research: t < 20 }), 22);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.research;
+  assert.ok(at(0.01)!.vis < 0.05);
+  assert.ok(at(1.5)!.vis > 0.99);
+  assert.ok(Math.abs(at(1.5)!.glassX - 418) < 8 && Math.abs(at(1.5)!.glassY - 580) < 10); // 左の目に押しあてている
+  assert.ok(at(19)!.vis > 0.99); // 続くあいだは、出たまま(繰り返して現れ直さない)
+  const sc = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.research!.glassScale);
+  assert.ok(Math.max(...sc) > 1.25 && Math.min(...sc) < 1.05); // レンズが大小する
+  const ez = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.leftEyeZoom);
+  assert.ok(Math.max(...ez) > 1.4 && Math.min(...ez) < 1.2 && Math.min(...ez) > 1); // 目も、それに合わせて大小する(いつも少し大きい)
+  assert.equal(at(21), null); // 動作が終わると、しまう
+});
+
+test("調べる: 動きを減らす設定では出さない", () => {
+  const r = run(() => researchOn, 3, { reducedMotion: true });
+  assert.ok(r.every((x) => x.p.research === null));
+});
+
+// ---- 書く ----
+const writeOn = { ...base, write: true, lookX: 0.9, lookY: 0.8 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("書く: 紙とペンが現れ、1 行ずつ書き、3 行書くと紙が新しくなって、また書く", () => {
+  const r = run(() => writeOn, 20);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.write!;
+  assert.ok(r[0]!.p.write!.vis < 0.05);
+  assert.ok(at(1.5).vis > 0.99);
+  assert.ok(at(1.5).lines[0] > 0 && at(1.5).lines[0] < 1 && at(1.5).lines[1] === 0); // 1 行目を書いている
+  assert.ok(at(3.2).lines[0] === 1 && at(3.2).lines[1] > 0); // 2 行目へ
+  assert.ok(at(6.5).lines[2] === 1 && at(6.5).inkVis === 1); // 3 行そろった
+  assert.ok(at(8.0).inkVis < 1); // 紙が新しくなる(消えていく)
+  assert.ok(at(8.4 + 1.5).lines[0] > 0 && at(8.4 + 1.5).lines[1] === 0); // また 1 行目から
+});
+
+test("書く: 動作が終わるとしまう", () => {
+  const r = run((t) => ({ ...writeOn, write: t < 5 }), 7);
+  assert.ok(r.find((x) => x.t >= 4.9)!.p.write !== null);
+  assert.equal(r.find((x) => x.t >= 5.6)!.p.write, null);
 });

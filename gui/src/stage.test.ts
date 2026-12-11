@@ -104,6 +104,16 @@ test("読書: 読書の動作の間だけ read が true(居眠り・思案のと
   assert.equal(valuesFor(null, false).read, false);
 });
 
+test("おやつ・調べる・書く: それぞれの動作の間だけ、対応する値が true(居眠りのときは false)", () => {
+  for (const [act, key] of [["snack", "snack"], ["research", "research"], ["write", "write"]] as const) {
+    const st: EngineState = { mode: act === "snack" ? "idle" : "work", activity: act, expression: "neutral" };
+    const v = valuesFor(st, false) as unknown as Record<string, boolean>;
+    for (const k of ["snack", "research", "write", "tea", "read"]) assert.equal(v[k], k === key, `${act}:${k}`);
+    assert.equal((valuesFor(st, true) as unknown as Record<string, boolean>)[key], false);
+  }
+  assert.equal(valuesFor(null, false).write, false);
+});
+
 test("読書のデバッグ画面: #read のときだけ出す", () => {
   assert.equal(isReadDebug("#read"), true);
   for (const h of ["", "#", "#tea", "#reading"]) assert.equal(isReadDebug(h), false, h);
