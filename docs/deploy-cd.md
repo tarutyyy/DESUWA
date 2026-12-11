@@ -10,6 +10,7 @@
 試験(`test` と `verify` の両方)が落ちると、ミニ PC は更新されません。手動で動かすなら Actions タブの deploy →「Run workflow」。
 
 ## 安全のしくみ(リポジトリは公開)
+- workflow が使う外部の部品(`actions/checkout` など)は、版の名前ではなく、**コミットの ID で固定**している(部品の側が改ざんされても、deploy の秘密が盗まれないように)。版を上げるときは、新しい版のコミット ID を調べて書き換える(`gh api repos/<部品>/git/ref/tags/<版>`。注釈つきのタグは、指す先のコミットを見る)。
 - self-hosted runner は使わない。他人が PR で workflow を書き換えても、ミニ PC のコマンドは動かない。
 - fork の PR には、Secrets(下の鍵など)が渡されない。つまり、他人の PR からミニ PC へは入れない。
 - ssh の鍵は、ミニ PC 側で `update.sh` しか実行できないように制限する。鍵が漏れても、できるのは「main の最新を取り込む」ことだけ。
