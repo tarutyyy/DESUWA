@@ -93,10 +93,10 @@ function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
   const wr = p.write;
   set("WriteSet", "opacity", num(wr?.vis ?? 0));
   if (wr) {
-    set("WritePaper", "transform", `translate(${num(wr.paperX)} ${num(wr.paperY)}) rotate(-8) scale(1.5)`);
+    set("WritePaper", "transform", `translate(${num(wr.paperX)} ${num(wr.paperY)}) rotate(-8) scale(1.6)`);
     set("WriteLines", "opacity", num(wr.inkVis));
     wr.lines.forEach((p01, k) => set(`WriteLine${k}`, "stroke-dashoffset", num(100 * (1 - p01))));
-    set("WriteQuill", "transform", `translate(${num(wr.quillX)} ${num(wr.quillY)}) scale(3)`); // 紙の倍以上の大きさ(羽根は右上へ)
+    set("WriteQuill", "transform", `translate(${num(wr.quillX)} ${num(wr.quillY)}) rotate(-34) scale(-3 3)`); // 3 倍。左右を逆にして、羽根を左へ(右手から伸びる)。体の下のほうを横切る
   }
   const rd = p.reading;
   set("ReadLorgnette", "opacity", num(rd?.lorgnetteVis ?? 0));

@@ -282,6 +282,10 @@ test("調べる: 虫めがねが現れ、動作が続くあいだ、左の目に
   assert.ok(at(1.5)!.vis > 0.99);
   assert.ok(Math.abs(at(1.5)!.glassX - 418) < 8 && Math.abs(at(1.5)!.glassY - 580) < 10); // 左の目に押しあてている
   assert.ok(at(19)!.vis > 0.99); // 続くあいだは、出たまま(繰り返して現れ直さない)
+  const sc = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.research!.glassScale);
+  assert.ok(Math.max(...sc) > 1.25 && Math.min(...sc) < 1.05); // レンズが大小する
+  const ez = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.leftEyeZoom);
+  assert.ok(Math.max(...ez) > 1.4 && Math.min(...ez) < 1.2 && Math.min(...ez) > 1); // 目も、それに合わせて大小する(いつも少し大きい)
   assert.equal(at(21), null); // 動作が終わると、しまう
 });
 
@@ -291,7 +295,7 @@ test("調べる: 動きを減らす設定では出さない", () => {
 });
 
 // ---- 書く ----
-const writeOn = { ...base, write: true, lookX: 0.65, lookY: 0.55 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+const writeOn = { ...base, write: true, lookX: 0.9, lookY: 0.8 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
 test("書く: 紙とペンが現れ、1 行ずつ書き、3 行書くと紙が新しくなって、また書く", () => {
   const r = run(() => writeOn, 20);
   const at = (s: number) => r.find((x) => x.t >= s)!.p.write!;
