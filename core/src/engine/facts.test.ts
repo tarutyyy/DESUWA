@@ -108,6 +108,18 @@ test("終わりの挨拶: 返事が終わると会話が閉じ、知らせが出
   assert.equal(r.facts.talking, false);
 });
 
+test("返事が失敗で終わると、実行中のツールの印を消す(完了なら残す)", () => {
+  const steps: [number, EngineEvent][] = [
+    [0, { type: "user.sent", farewell: false }],
+    [10, { type: "tool.started", id: "a", kind: "task" }],
+  ];
+  const failed = run([...steps, [5000, { type: "reply.ended", ok: false }]]);
+  assert.deepEqual(failed.facts.tools, []);
+  assert.equal(failed.facts.talking, false);
+  const done = run([...steps, [5000, { type: "reply.ended", ok: true }]]);
+  assert.equal(done.facts.tools.length, 1);
+});
+
 test("次の失効時刻: 何もなければ null、複数あれば一番近いもの", () => {
   assert.equal(nextExpiry(EMPTY_FACTS, cfg), null);
   const { facts } = run([

@@ -49,7 +49,8 @@ export function applyEvent(f: Facts, e: EngineEvent, now: number, cfg: EngineCon
       };
 
     case "reply.ended": {
-      const next = { ...f, talking: false, lastActivityAt: now };
+      // 失敗で終わった返事には、もう道具の終了通知は来ない(Hermes が落ちた等)。実行中の印を消して、すぐ作業から戻す。
+      const next = { ...f, talking: false, lastActivityAt: now, tools: e.ok ? f.tools : [] };
       if (f.farewellPending) return { facts: closeConversation(next), notices: [CLOSED] };
       return { facts: next, notices: [] };
     }
