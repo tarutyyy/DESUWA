@@ -79,9 +79,6 @@
             <path id="wl0" d="M-56 -26h108" pathLength="100"/><path id="wl1" d="M-56 -2h108" pathLength="100"/><path id="wl2" d="M-56 22h70" pathLength="100"/>
           </g>
         </g>
-        <g id="ink">
-          <ellipse cy="10" rx="26" ry="8" fill="#1c1a38"/><path d="M-24 8L-20 -22h40L24 8Z" fill="#26407e"/><ellipse cy="-22" rx="20" ry="6" fill="#1c1a38"/><rect x="-11" y="-34" width="22" height="12" fill="#e6c46a"/>
-        </g>
         <g id="quill">
           <path d="M2 -4L58 -70" stroke="#f3f0e4" stroke-width="5" stroke-linecap="round"/>
           <path d="M10 -12Q30 -78 82 -112Q80 -52 30 -26Z" fill="#f3f0e4" stroke="#b9ae94" stroke-width="2.5" stroke-linejoin="round"/>
@@ -121,7 +118,7 @@
   var STEPS = {
     snack: ["① 皿とマカロンがフェードインする(お茶の受け皿と同じ場所)", "② ピンクのマカロンを口もとへ運び、目を閉じて、2口かじる(かじった跡が残る)", "③ 笑顔になり、マカロンを皿へ戻す。元の目に戻る", "④ 皿ごとフェードアウトする"],
     research: ["虫めがね+紙が下から上がってきて現れる。目は、右下の紙を見る", "虫めがねが、紙の上をゆっくり左右に動く(動作が続くあいだ、ずっと)", "動作が替わると、すっとしまう"],
-    write: ["紙・インク壺・羽根ペンが下から上がってきて現れる。目は、右下の手もとを見る", "ペンが1行ずつ書く。3行書くと、紙が消えて新しくなる(動作が続くあいだ、ずっと)", "動作が替わると、すっとしまう"]
+    write: ["紙・羽根ペンが下から上がってきて現れる。目は、右下の手もとを見る", "ペンが1行ずつ書く。3行書くと、紙が消えて新しくなる(動作が続くあいだ、ずっと)", "動作が替わると、すっとしまう"]
   };
   var mode = "snack", t = 0, playing = true, last = performance.now();
   function setMode(m) {
@@ -180,7 +177,6 @@
         var ws = [[0.6, 2.4], [2.9, 4.7], [5.2, 6.4]], ys = [-26, -2, 22], xe = [52, 52, 14];
         var fade = 1 - ease(seg(u, 7.6, 8.2));
         $("wpaper").setAttribute("transform", tf(690, 818 + rise + Math.sin(t * 2) * 3, -8, 1.2));
-        $("ink").setAttribute("transform", tf(820, 856 + rise, 0, 1));
         var pos = [xe[2], ys[2]], k;
         for (k = 0; k < 3; k++) {
           var p = seg(u, ws[k][0], ws[k][1]);
