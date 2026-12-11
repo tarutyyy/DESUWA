@@ -21,6 +21,16 @@ export type Pose = {
   murmur: boolean; // お茶を飲み終えて、つぶやく間(吹き出しは、画面の側が出す。言葉は bubbleView.ts)
   tea: TeaPose | null; // お茶のカップ一式。出ていないときは null
   reading: ReadPose | null; // 読書のローネットと本。出ていないときは null
+  snack: SnackPose | null; // おやつの皿とマカロン。出ていないときは null
+};
+
+// おやつの皿とマカロンの姿勢(絵の座標。角度はラジアン)。形は SnackSet.tsx。
+export type SnackPose = {
+  vis: number; // 全体の濃さ
+  plateX: number; plateY: number; plateScale: number;
+  macX: number; macY: number; macTilt: number; macScale: number; // 運ぶマカロン(ピンク)の中心の位置・傾き・大きさ
+  bite1: number; bite2: number; // かじった跡の大きさ(半径。0 = まだ)
+  time: number; // 一連の経過時間(秒)。開発用の表示に使う
 };
 
 // 読書のローネットと本の姿勢(絵の座標)。形は ReadingSet.tsx と readingBook.ts。
@@ -87,6 +97,12 @@ const READ_LEN = READ_LORGNETTE_OUT[1];
 const READ_ABORT = 0.4; // 読書が途中で終わったとき、しまう時間
 const READ_LORGNETTE_RISE = 46, READ_LORGNETTE_SINK = 30; // ローネットは、下から上がって現れ、下がって消える(px)
 const READ_BOOK_RISE = 34, READ_BOOK_SINK = 18; // 本も同じ(px)
+// おやつの一連の動きの時刻表(秒)。モック docs/mock/props.html と同じ。運ぶ・目・退場の時刻は、お茶と同じ(TEA_*)。
+const SNACK_BITE1: [number, number] = [4.0, 4.3], SNACK_BITE2: [number, number] = [5.4, 5.7]; // かじった跡が現れる
+const SNACK_NIB1: [number, number] = [3.7, 4.3], SNACK_NIB2: [number, number] = [5.1, 5.7]; // かじる瞬間、ぎゅっと小さくなる
+const SNACK_PLATE: [number, number] = [700, 812], SNACK_REST: [number, number] = [700, 812 - 24 * 1.3], SNACK_MOUTH: [number, number] = [590, 800]; // 皿 / 皿の上のピンクの中心 / 口もとの中心
+const SNACK_SCALE = 1.3;
+const SNACK_TILT = (-10 * Math.PI) / 180; // 口もとで、少し傾く
 const BLINK_CLOSED = 0.13; // 秒
 const BLINK_MIN = 2;
 const BLINK_SPAN = 4; // 間隔は 2〜6 秒
@@ -127,6 +143,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
   let readJoin = 0; // 読書も同じ
   let rseq: number | null = null; // 読書の一連の経過時間。null = 始まっていない
   let rabort = 0; // 読書が途中で終わったときの、しまう進み
+  let nseq: number | null = null; // おやつの一連の経過時間。お茶と同じ仕組み
+  let nabort = 0, snackJoin = 0;
 
   return {
     update(rawDt, v) {
@@ -142,11 +160,16 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       // 読書の一連: お茶と同じ仕組み(1 回だけ。動作が替わったらしまう。「動きを減らす」では出さない)
       if (!reduced && v.read) { if (rseq === null) { rseq = clamp(v.sceneSec, 0, READ_LEN + 1); readJoin = rseq; } rabort = 0; rseq = Math.min(rseq + dt, READ_LEN + 1); }
       else if (rseq !== null) { rabort += dt / READ_ABORT; if (rabort >= 1) { rseq = null; rabort = 0; } }
+      if (!reduced && v.snack) { if (nseq === null) { nseq = clamp(v.sceneSec, 0, TEA_LEN + 1); snackJoin = nseq; } nabort = 0; nseq = Math.min(nseq + dt, TEA_LEN + 1); }
+      else if (nseq !== null) { nabort += dt / TEA_ABORT; if (nabort >= 1) { nseq = null; nabort = 0; } }
+      const snackOn = nseq !== null && v.snack;
       const readOn = rseq !== null && v.read;
       const teaOn = seq !== null && v.tea;
-      const teaKind: EyeKind | null = !teaOn || seq === null || seq < TEA_EYE_CLOSE || seq >= TEA_EYE_OPEN ? null : seq < TEA_EYE_HAPPY ? "closed" : "happy";
+      // 目の変わり方は、お茶もおやつも同じ(運んで目を閉じ、笑顔になり、元へ)
+      const eyeSeq = teaOn ? seq : snackOn ? nseq : null;
+      const teaKind: EyeKind | null = eyeSeq === null || eyeSeq < TEA_EYE_CLOSE || eyeSeq >= TEA_EYE_OPEN ? null : eyeSeq < TEA_EYE_HAPPY ? "closed" : "happy";
       // 一連が終わったあとも、正面のまま(カップが消えた場所を見つめ続けない)。動作が替われば、teaOn が外れて、次の動作の視線へ移る
-      const lookW = teaOn && seq !== null ? ease5(seg(seq, TEA_LOOK)) : 0;
+      const lookW = eyeSeq !== null ? ease5(seg(eyeSeq, TEA_LOOK)) : 0;
       // 読書: 本が出てくるまでと、本を閉じてからは、正面を見る。本があるあいだだけ、右下の本を見る
       const readFront = readOn && rseq !== null ? 1 - ease5(seg(rseq, READ_LOOK_IN)) * (1 - ease5(seg(rseq, READ_LOOK_OUT))) : 0;
       const front = Math.max(lookW, readFront);
@@ -224,8 +247,24 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           time: rseq,
         };
       }
+      // おやつの皿とマカロン
+      let snack: SnackPose | null = null;
+      if (nseq !== null && nseq < TEA_LEN) {
+        const joinFade = snackJoin > 0 ? clamp((nseq - snackJoin) / TEA_ABORT, 0, 1) : 1;
+        const vis = Math.min(ease5(clamp(nseq / TEA_FADE_IN, 0, 1)), 1 - ease5(seg(nseq, TEA_FADE_OUT))) * (1 - nabort) * joinFade;
+        const lift = ease5(seg(nseq, TEA_GO)) - ease5(seg(nseq, TEA_BACK));
+        const bob = Math.sin(t * 2) * 4;
+        const nib = Math.sin(Math.PI * seg(nseq, SNACK_NIB1)) ** 2 + Math.sin(Math.PI * seg(nseq, SNACK_NIB2)) ** 2;
+        snack = {
+          vis, plateX: SNACK_PLATE[0], plateY: SNACK_PLATE[1] + bob, plateScale: SNACK_SCALE,
+          macX: lerp(SNACK_REST[0], SNACK_MOUTH[0], lift),
+          macY: lerp(SNACK_REST[1] + bob, SNACK_MOUTH[1], lift) - Math.sin(Math.PI * lift) * 36,
+          macTilt: SNACK_TILT * lift, macScale: SNACK_SCALE * (1 - 0.05 * nib),
+          bite1: 15 * ease5(seg(nseq, SNACK_BITE1)), bite2: 14 * ease5(seg(nseq, SNACK_BITE2)), time: nseq,
+        };
+      }
       return {
-        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading,
+        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading, snack,
         murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,

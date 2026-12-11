@@ -244,3 +244,31 @@ test("×× の目: 開いた目をいったん消して(何も出ない状態を
   assert.equal(last.happy, 0);
   assert.ok(frames.some(({ p: f }) => f.faint === 0 && f.eyeVis === 0), "空白の瞬間がある");
 });
+
+// ---- おやつ ----
+const snackOn = { ...base, snack: true, lookX: 0.8, lookY: 0.4 }; // おやつの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("おやつ: 皿とマカロンが現れ、口もとへ運び、2 口かじって、皿へ戻り、消える(1回だけ)", () => {
+  const r = run(() => snackOn, 14);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.snack;
+  assert.ok(at(0.01)!.vis < 0.05);
+  assert.ok(at(1.2)!.vis > 0.99 && at(1.2)!.macX === 700 && at(1.2)!.bite1 === 0);
+  assert.ok(at(4.0)!.macX < 600 && at(4.0)!.macTilt < 0); // 口もとへ
+  assert.ok(at(4.5)!.bite1 > 14.9 && at(4.5)!.bite2 === 0); // 1 口目
+  assert.ok(at(6.0)!.bite2 > 13.9); // 2 口目
+  assert.ok(at(9.3)!.macX > 699 && Math.abs(at(9.3)!.macTilt) < 1e-9); // 皿へ戻った(かじった跡は残る)
+  assert.ok(at(9.3)!.bite2 > 13.9);
+  assert.equal(at(12), null);
+  assert.equal(at(13.9), null);
+});
+
+test("おやつ: 目はお茶と同じ(閉じる → 笑顔 → 元の目)。途中で別の動作になったらしまう", () => {
+  const r = run(() => snackOn, 12);
+  const eye = (s: number) => r.find((x) => x.t >= s)!.p;
+  assert.ok(eye(1).eyeVis > 0.99);
+  assert.ok(eye(5).eyeVis > 0.99 && Math.abs(eye(5).eyeOpen - MIN_OPEN) < 1e-9);
+  assert.ok(eye(8.5).happy > 0.99);
+  assert.ok(eye(10.6).eyeVis > 0.99 && eye(10.6).happy === 0);
+  const r2 = run((t) => ({ ...base, snack: t < 5 }), 7);
+  assert.ok(r2.find((x) => x.t >= 4.9)!.p.snack !== null);
+  assert.equal(r2.find((x) => x.t >= 5.6)!.p.snack, null);
+});
