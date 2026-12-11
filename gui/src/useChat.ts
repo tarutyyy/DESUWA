@@ -6,6 +6,9 @@ import { shouldSendTyping } from "./typingGate.ts";
 import type { ChatEvent } from "./types.ts";
 import { useEventSource } from "./useEventSource.ts";
 
+// コアは、別サイトからの勝手な送信を防ぐため、JSON と明示した送信だけを受ける
+const JSON_HEADERS = { "content-type": "application/json" };
+
 export type ChatApi = {
   bubbles: Bubble[];
   maxChars: number | null;
@@ -58,7 +61,7 @@ export function useChat(onActivity: () => void): ChatApi {
     dispatch({ type: "me.sent", id, text }); // 返事の言葉が先に届いても、順番が入れ替わらないよう、先に出す
     let status = 0;
     try {
-      status = (await fetch("/chat", { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }], clientId: clientId.current }) })).status;
+      status = (await fetch("/chat", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ parts: [{ type: "text", text }], clientId: clientId.current }) })).status;
     } catch { /* 届かなかった */ }
     const message = describeSend(status, maxChars); // 0 は、届かなかった
     if (message === null) return true;
@@ -75,7 +78,7 @@ export function useChat(onActivity: () => void): ChatApi {
     if (t.inFlight || !shouldSendTyping(value, now, t.lastSentAt)) return;
     t.lastSentAt = now;
     t.inFlight = true;
-    fetch("/events", { method: "POST", body: JSON.stringify({ type: "user.typing" }) })
+    fetch("/events", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ type: "user.typing" }) })
       .catch(() => {})
       .finally(() => { t.inFlight = false; });
   }

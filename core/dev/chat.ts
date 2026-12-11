@@ -105,7 +105,7 @@ async function sendAndWait(text: string, timeoutMs: number | null): Promise<Outc
   });
   let status: number;
   try {
-    const res = await fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }] }) });
+    const res = await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: [{ type: "text", text }] }) });
     status = res.status;
   } catch {
     onReplyEnd = null;

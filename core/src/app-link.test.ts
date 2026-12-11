@@ -48,7 +48,7 @@ test("返事を始められなかったら、link が degraded で流れる。5�
     const w = await watchLinks(base);
     await until(() => w.links.length === 1);
     assert.deepEqual(w.links, ["ok"]);
-    await fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text: "こんにちは" }] }) });
+    await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: [{ type: "text", text: "こんにちは" }] }) });
     await until(() => app.linkHealth.current() === "degraded");
     await until(() => w.links.includes("degraded"));
     const late = await watchLinks(base); // 不調のあとにつないだ画面

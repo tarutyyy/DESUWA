@@ -36,7 +36,7 @@ async function firstState(base: string) {
 }
 
 const typing = (base: string) =>
-  fetch(`${base}/events`, { method: "POST", body: JSON.stringify({ type: "user.typing" }) });
+  fetch(`${base}/events`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "user.typing" }) });
 function hook(base: string, event: string, id: string, status = "ok") {
   const body = Buffer.from(JSON.stringify({ tool_name: "terminal", extra: { tool_call_id: id, status } }));
   return fetch(`${base}/hook`, {
@@ -72,7 +72,7 @@ test("【場面8】再起動すると待機中から始まる。前の状態も�
 });
 
 const say = (base: string, text: string) =>
-  fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }] }) });
+  fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: [{ type: "text", text }] }) });
 
 test("/chat: 正しい発言は 202 で受け付け、お話中になる。断った発言は、エンジンに届かない", async () => {
   let t = 1_000_000; // 時計は試験が進める(起動直後の動作は、最低1.5秒は見せる決まりのため)
@@ -82,8 +82,8 @@ test("/chat: 正しい発言は 202 で受け付け、お話中になる。断�
   try {
     assert.equal((await say(base, "こんにちはー")).status, 413); // 6字
     assert.equal((await say(base, "  ")).status, 400);
-    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "{" })).status, 400);
-    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "x".repeat(600 * 1024) })).status, 413);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: "{" })).status, 400);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: "x".repeat(600 * 1024) })).status, 413);
     assert.equal((await fetch(`${base}/chat`)).status, 405);
     assert.equal(app.driver.current().mode, "idle"); // 断った発言では、何も起きない
     t += 2000;
@@ -159,8 +159,8 @@ test("大きすぎる通信には、切断ではなく 413 が返る(/hook・/ev
   const { app, base } = await start();
   try {
     assert.equal((await fetch(`${base}/hook`, { method: "POST", body: "x".repeat(70 * 1024) })).status, 413);
-    assert.equal((await fetch(`${base}/events`, { method: "POST", body: "x".repeat(2048) })).status, 413);
-    assert.equal((await fetch(`${base}/chat`, { method: "POST", body: "x".repeat(600 * 1024) })).status, 413);
+    assert.equal((await fetch(`${base}/events`, { method: "POST", headers: { "content-type": "application/json" }, body: "x".repeat(2048) })).status, 413);
+    assert.equal((await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: "x".repeat(600 * 1024) })).status, 413);
     assert.equal((await fetch(`${base}/health`)).status, 200); // 続けて使える
   } finally {
     await app.stop();
@@ -280,7 +280,7 @@ test("【別の画面へ発言を知らせる】受け付けた発言は、返�
   try {
     const reading = readChatRaw(base, 4, stop.signal); // 最初の idle + 発言 + 言葉 + final
     for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
-    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", body: JSON.stringify(body) });
+    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.equal((await post({ parts: [{ type: "text", text: "こんにちは" }], clientId: "tab-A1" })).status, 202);
     assert.deepEqual(await reading, [
       { type: "speech.idle" },
@@ -303,7 +303,7 @@ test("【別の画面へ発言を知らせる】断った発言(不正な名札�
   try {
     const reading = readChatRaw(base, 2, stop.signal);
     for (let i = 0; app.chatStream.count() === 0 && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
-    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", body: JSON.stringify(body) });
+    const post = (body: unknown) => fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.equal((await post({ parts: [{ type: "text", text: "はい" }], clientId: "bad id" })).status, 400);
     assert.equal((await post({ parts: [{ type: "text", text: "ながすぎるはつげん" }], clientId: "ok" })).status, 413);
     assert.equal((await post({ parts: [{ type: "text", text: "ok" }], clientId: "good" })).status, 202);
@@ -698,6 +698,24 @@ test("/chat/stream・/state/stream: つながった時点で、データが無�
     assert.equal(app.chatStream.count(), 1); // fetch が戻った時点で、登録済み(この後に発言しても、取りこぼさない)
   } finally {
     stop.abort();
+    await app.stop();
+  }
+});
+
+test("別サイトからの勝手な送信(CSRF)を断る: JSON と明示のない POST は 415", async () => {
+  const app = createApp({ hookSecret: SECRET, engineConfig: DEFAULT_CONFIG, now: () => 1_000_000 });
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  const body = JSON.stringify({ parts: [{ type: "text", text: "こんにちは" }] });
+  const send = (path: string, headers: Record<string, string>) => fetch(`${base}${path}`, { method: "POST", headers, body });
+  try {
+    assert.equal((await send("/chat", {})).status, 415); // 型の指定なし(別サイトから送れる形)
+    assert.equal((await send("/chat", { "content-type": "text/plain" })).status, 415);
+    assert.equal((await send("/events", { "content-type": "text/plain" })).status, 415);
+    assert.equal(app.driver.current().mode, "idle"); // 断った発言では、何も起きない
+    assert.equal((await send("/chat", { "content-type": "application/json; charset=utf-8", origin: base })).status, 202); // 同じ場所の画面
+    assert.equal((await send("/chat", { "content-type": "application/json" })).status, 202); // Origin の無い通信(curl など)
+  } finally {
     await app.stop();
   }
 });

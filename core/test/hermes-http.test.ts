@@ -214,7 +214,7 @@ async function startCore(f: Awaited<ReturnType<typeof startFakeHermes>>, over: P
   return { app, base, clock, ended };
 }
 const say = (base: string, text: string) =>
-  fetch(`${base}/chat`, { method: "POST", body: JSON.stringify({ parts: [{ type: "text", text }] }) });
+  fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: [{ type: "text", text }] }) });
 
 // /chat/stream を読み、n 件の chat イベントが届くまで集める(つながった状態になってから返す)。
 async function listen(app: { chatStream: { count: () => number } }, base: string, n: number) {

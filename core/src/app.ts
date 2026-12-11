@@ -18,7 +18,7 @@ import { createReplyRelay } from "./reply-relay.ts";
 import type { ReplyOutcome } from "./reply-relay.ts";
 import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts";
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
-import { headerOne, readBody, replyStatus } from "./http-util.ts";
+import { headerOne, postGuard, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
 import { createHermesHealthPoller } from "./hermes-health.ts";
 import { createLinkHealth } from "./link-health.ts";
@@ -186,6 +186,14 @@ export function createApp(deps: AppDeps) {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(chat.limits()));
       return;
+    }
+    if (req.url === "/chat" || req.url === "/events") {
+      const guard = req.method === "POST" ? postGuard(req.headers) : null;
+      if (guard !== null) {
+        res.writeHead(guard, { connection: "close" }).end();
+        req.destroy(); // 本文は読まない
+        return;
+      }
     }
     if (req.url === "/chat") {
       const body = await readBody(req, MAX_CHAT_BODY_BYTES);
