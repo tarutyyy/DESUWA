@@ -14,10 +14,10 @@ export function WriteSet() {
         </g>
       </g>
       <g data-n="WriteQuill">
-        <path d="M10 -12Q30 -78 82 -112Q80 -52 30 -26Z" fill="#6f8fd6" />
-        <path d="M12 -14Q40 -60 82 -112Q60 -60 30 -26Z" fill="#3f5fa8" />
-        <path d="M2 -4L58 -70" stroke="#26407e" strokeWidth="5" strokeLinecap="round" />
-        <path d="M0 0L5 -9L9 -4Z" fill="#26407e" />
+        <path d="M10 -12Q30 -78 82 -112Q80 -52 30 -26Z" fill="#ecebe6" />
+        <path d="M12 -14Q40 -60 82 -112Q60 -60 30 -26Z" fill="#cfccc2" />
+        <path d="M2 -4L58 -70" stroke="#aaa699" strokeWidth="5" strokeLinecap="round" />
+        <path d="M0 0L5 -9L9 -4Z" fill="#3b3a36" />
       </g>
     </g>
   );
