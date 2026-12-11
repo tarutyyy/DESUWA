@@ -6,6 +6,11 @@ model:
   default: gpt-6-sol
 agent:
   reasoning_effort: low   # 考える深さ。常時運用で使用量の枠を節約する。あとから変えてよい
+# お嬢様の道具: 今日の天気(deploy/hermes/weather-mcp。箱の /opt/weather-mcp へ読み取り専用で見せる)
+mcp_servers:
+  weather:
+    command: node
+    args: ["/opt/weather-mcp/server.mjs"]
 hooks:
   outbound:
     - name: core

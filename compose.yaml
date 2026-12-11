@@ -36,6 +36,7 @@ services:
       - hermes-data:/opt/data
       - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/seed/config.yaml:ro
       - ./deploy/hermes/SOUL.md:/seed/SOUL.md:ro   # 人格設定。起動のたびにコピーする
+      - ./deploy/hermes/weather-mcp:/opt/weather-mcp:ro   # 天気の道具
     depends_on:
       core:
         condition: service_healthy   # 通知の受け口を先に立てる
