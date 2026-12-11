@@ -16,6 +16,7 @@ export type Pose = {
   worryL: number; worryR: number; // 目の傾き(左右で逆向き)
   happy: number; // 喜びの弧の濃さ
   faint: number; // ×× の目(Hermes かモデルの調子が悪いとき)の濃さ
+  leftEyeZoom: number; // 画面の左の目の拡大(虫めがねを通して見るとき、少し大きく)。1 = そのまま
   eyeVis: number; // 通常の目(開いた目・閉じた目)の濃さ。目の種類を替えるときは、いったん 0(何も出ない)を通る
   sway: Record<SwayName, number>; // 揺れの角度
   murmur: boolean; // お茶を飲み終えて、つぶやく間(吹き出しは、画面の側が出す。言葉は bubbleView.ts)
@@ -29,6 +30,7 @@ export type Pose = {
 // 調べるの虫めがねの姿勢(絵の座標)。形は ResearchSet.tsx。画面の左の目(お嬢様の右の目)に押しあて、動作が続くあいだ、のぞき込む。
 export type ResearchPose = {
   vis: number; // 全体の濃さ
+  eyeZoom: number; // 虫めがねを通して見える目の拡大
   glassX: number; glassY: number; glassScale: number; // 虫めがね(レンズの中心)の位置・大きさ。目と一緒に動く
 };
 
@@ -123,9 +125,10 @@ const SNACK_TILT = (-10 * Math.PI) / 180; // 口もとで、少し傾く
 // 調べる・書くは、動作が続くあいだ繰り返す。モック docs/mock/props.html と同じ。
 const LOOP_IN = 0.9, LOOP_OUT = 0.4; // 現れる / しまう時間(秒)
 const LOOP_RISE = 40; // 下から上がってくる量(px)
+const RESEARCH_EYE_ZOOM = 0.3; // レンズを通すと、目が 3 割大きく見える
 const RESEARCH_EYE: [number, number] = [418, 580]; // 押しあてる目(画面の左)の中心。レンズは、ここに重なる
-// 紙とペンは、お嬢様の右手の側(画面の左)
-const WRITE_PAPER: [number, number] = [328, 818], WRITE_TILT = (8 * Math.PI) / 180, WRITE_SCALE = 1.2;
+// 紙は右下。ペンは、紙の大きさの 2 倍ほど(SvgCharacter.tsx の WriteQuill)
+const WRITE_PAPER: [number, number] = [690, 826], WRITE_TILT = (-8 * Math.PI) / 180, WRITE_SCALE = 1.5;
 const WRITE_CYCLE = 8.4; // 3 行書いて、紙が新しくなるまで(秒)
 const WRITE_WINDOWS: [number, number][] = [[0.6, 2.4], [2.9, 4.7], [5.2, 6.4]]; // 各行を書く時間
 const WRITE_Y = [-26, -2, 22], WRITE_X_END = [52, 52, 14], WRITE_X0 = -56; // 紙の中の座標
@@ -301,7 +304,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       if (resV > 0) {
         const a = ease5(resV), rise = LOOP_RISE * (1 - a);
         research = {
-          vis: a, glassX: RESEARCH_EYE[0] - rise * 0.5 + eyeX + bodyX + Math.sin(resT * 1.3) * 4,
+          vis: a, eyeZoom: 1 + RESEARCH_EYE_ZOOM * a, glassX: RESEARCH_EYE[0] - rise * 0.5 + eyeX + bodyX + Math.sin(resT * 1.3) * 4,
           glassY: RESEARCH_EYE[1] + rise + eyeY + bodyY + Math.sin(resT * 1.9) * 3, glassScale: 1 + 0.04 * Math.sin(resT * 1.6),
         };
       }
@@ -325,7 +328,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
         };
       }
       return {
-        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading, snack, research, write,
+        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, leftEyeZoom: research?.eyeZoom ?? 1, sway, tea, reading, snack, research, write,
         murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,

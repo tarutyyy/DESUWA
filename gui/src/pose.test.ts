@@ -291,7 +291,7 @@ test("調べる: 動きを減らす設定では出さない", () => {
 });
 
 // ---- 書く ----
-const writeOn = { ...base, write: true, lookX: 0.2, lookY: 0.55 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+const writeOn = { ...base, write: true, lookX: 0.65, lookY: 0.55 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
 test("書く: 紙とペンが現れ、1 行ずつ書き、3 行書くと紙が新しくなって、また書く", () => {
   const r = run(() => writeOn, 20);
   const at = (s: number) => r.find((x) => x.t >= s)!.p.write!;
