@@ -3,7 +3,7 @@
 // 「RUNTOOL=12」のように書くと、その秒数(最大 60)かかる(作業中の割り込みの試験用)。
 // 「RUNSLOW」を含む入力のときだけ、返事を4字ずつ0.5秒おきに返す(返事の途中で切れる場合の試験用)。約5秒かかる。
 // 「RUNSLOW=25」のように書くと、およそその秒数(最大 120)かかる長さの返事になる。
-// 「RUNWEATHER」を含む入力のときだけ、天気の道具(mcp__weather__get_today_weather)を1回呼ぶ(天気の道具の接続の試験用)。
+// 「RUNWEATHER」を含む入力のときだけ、天気の道具(mcp__weather__get_weather)を1回呼ぶ(天気の道具の接続の試験用)。
 // 「RUNFAIL」を含む入力のときだけ、存在しないファイルを read_file で読ませる(ツールの失敗の試験用)。
 import { createServer } from "node:http";
 
@@ -32,7 +32,7 @@ createServer((req, res) => {
       msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: "no-such-dir/no-such-file.txt" }) } }] };
       fin = "tool_calls";
     } else if (lastUser.includes("RUNWEATHER")) {
-      msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "mcp__weather__get_today_weather", arguments: "{}" } }] };
+      msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "mcp__weather__get_weather", arguments: "{}" } }] };
       fin = "tool_calls";
     } else if (lastUser.includes("RUNTOOL")) {
       msg = { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "terminal", arguments: JSON.stringify({ command: `sleep ${toolSeconds}; echo done` }) } }] };

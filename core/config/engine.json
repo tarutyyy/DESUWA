@@ -1,3 +1,6 @@
 {
-  "toolKinds": { "mcp__weather__get_today_weather": "research" }
+  "toolKinds": {
+    "mcp__weather__get_weather": "research",
+    "mcp__weather__get_current_datetime": "research"
+  }
 }
