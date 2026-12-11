@@ -2,7 +2,7 @@
 # ミニ PC を、GitHub の最新(main)に更新する。ミニ PC の ~/DESUWA で実行する(手元からは、ssh 越しに 1 行で)。
 #   ./deploy/update.sh           最新を取り込み、変わった部分だけ、箱を作り直して、元気になるまで待つ
 #   ./deploy/update.sh --check   何が変わり、何をするかだけを見せる(何も変えない)
-#   手元から: ssh serveradmin@192.168.0.85 '~/DESUWA/deploy/update.sh'
+#   手元から: ssh <ユーザー>@<ミニ PC のアドレス> '~/DESUWA/deploy/update.sh'
 #
 # 変わったファイルで、やることを決める:
 #   core/ gui/ .dockerignore        → コアの箱を作り直す(画面の試験が通らないと、箱はできない)

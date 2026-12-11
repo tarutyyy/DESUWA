@@ -4,8 +4,8 @@
 
 ## 見る
 
-- 画面: `http://m720q.tail9310d1.ts.net/`(Tailscale につながった自分の端末から)
-- 元気かどうか: `curl http://m720q.tail9310d1.ts.net/health` が `{"status":"ok"}` を返す
+- 画面: `http://<ミニ PC の Tailscale 名>/`(Tailscale につながった自分の端末から)
+- 元気かどうか: `curl http://<ミニ PC の Tailscale 名>/health` が `{"status":"ok"}` を返す
 
 ## 更新する
 

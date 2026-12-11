@@ -1,6 +1,8 @@
 # DESUWA
 
-> **暫定版の README です。** 開発の途中で、書いてあることは今後変わります(最終更新: 2026-12-11)。
+[![deploy](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml/badge.svg)](https://github.com/tarutyyy/DESUWA/actions/workflows/deploy.yml)
+
+> **MVP(最小版)ができた段階の README です。** 見た目の整えなど、これからの作業で、書いてあることは変わります(最終更新: 2026-12-11)。
 
 AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の姿**を与えるアプリですわ。
 
@@ -16,7 +18,7 @@ AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の
 |---|---|
 | 放っておく | お茶・読書・お菓子・窓の外、の動作が切り替わりながら続く(AI は使わない) |
 | 話しかける | 入力中はお嬢様が聞く姿勢になり、送信すると返事が少しずつ表示される |
-| 調べものを頼む | AI がツールを使っている間、「調べる」「書く」「作業」の状態になる |
+| 調べものを頼む | AI がツールを使っている間、「調べる」「書く」「作業」の状態になる(天気の道具もある: `deploy/weather-mcp/`) |
 | 失敗 | 作業が失敗すると「困り」の表情になる。Hermes やモデルの調子が悪いときは、×× の目になる |
 | 会話の終わり | 「バイバイ、またあとでね」、または約 60 秒の無操作で待機中に戻る |
 | 常時運用 | ミニ PC で自動起動・自動復帰。Tailscale 経由で、家でも外出先でもブラウザから見られる |
@@ -110,9 +112,11 @@ Ubuntu Server のミニ PC で、Docker compose により常駐させますわ(`
 
 ```
 core/      コア(通信)とエンジン(状態を決める部分)、試験
-gui/       ブラウザの画面
-deploy/    本番用の Hermes 設定、人格設定、更新・計測の道具
-docs/      要求・設計・計画・調査の記録
+gui/       ブラウザの画面(絵は SVG。姿勢の層で動かす)
+character/ お嬢様の絵の元(部品・書き出しの道具・採点)
+verify/    Lean 4 による、待機中の動作の切り替えの検証(CI で毎回確かめる)
+deploy/    本番用の Hermes 設定、人格設定、天気の道具、更新・計測の道具
+docs/      要求・設計・計画・調査の記録(docs/memo/ は、保留・次回以降の資料)
 compose.yaml / compose.dev.yaml   本番と開発の構成
 ```
 
@@ -131,9 +135,13 @@ compose.yaml / compose.dev.yaml   本番と開発の構成
 
 詳しくは [docs/phases.md](docs/phases.md) をご覧くださいまし。
 
+## 開発の流れ
+
+main に push すると、GitHub Actions が試験(コア・画面・Lean の検証)を通し、通ればミニ PC が自動で更新されますわ([docs/deploy-cd.md](docs/deploy-cd.md))。PR でも試験は動きますが、ミニ PC は main のときだけ更新されます。
+
 ## 今は対象外のこと
 
-定期実行(cron)の報告、メールや TODO などの個別機能、複数キャラクター、音声入出力、3D などは、いまは作りませんわ。ただし、後から足せる入口は設計に残してありますの([docs/mvp-requirements.md](docs/mvp-requirements.md) の 3 章・5.5 章)。
+web 検索、24 時間の連続運転の試験、使用量の確認、定期実行(cron)の報告、メールや TODO などの個別機能、複数キャラクター、音声入出力、3D などは、いまは作りませんわ。ただし、後から足せる入口は設計に残してありますの([docs/mvp-requirements.md](docs/mvp-requirements.md) の 3 章・5.5 章)。
 
 ## ドキュメント
 
