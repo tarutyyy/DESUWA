@@ -22,6 +22,24 @@ export type Pose = {
   tea: TeaPose | null; // お茶のカップ一式。出ていないときは null
   reading: ReadPose | null; // 読書のローネットと本。出ていないときは null
   snack: SnackPose | null; // おやつの皿とマカロン。出ていないときは null
+  research: ResearchPose | null; // 調べるの虫めがねと紙。出ていないときは null
+  write: WritePose | null; // 書くの紙と羽根ペン。出ていないときは null
+};
+
+// 調べるの虫めがねと紙の姿勢(絵の座標。角度はラジアン)。形は ResearchSet.tsx。動作が続くあいだ、動き続ける。
+export type ResearchPose = {
+  vis: number; // 全体の濃さ
+  paperX: number; paperY: number;
+  glassX: number; glassY: number; glassTilt: number; // 虫めがね(レンズの中心)の位置・傾き
+};
+
+// 書くの紙と羽根ペンの姿勢。形は WriteSet.tsx。動作が続くあいだ、1 行ずつ書き続ける。
+export type WritePose = {
+  vis: number; // 全体の濃さ
+  paperX: number; paperY: number;
+  lines: [number, number, number]; // 3 本の行の、書けた長さ(0〜1)
+  inkVis: number; // 行の濃さ(紙が新しくなるとき、すっと消える)
+  quillX: number; quillY: number; // ペン先の位置
 };
 
 // おやつの皿とマカロンの姿勢(絵の座標。角度はラジアン)。形は SnackSet.tsx。
@@ -103,6 +121,15 @@ const SNACK_NIB1: [number, number] = [3.7, 4.3], SNACK_NIB2: [number, number] = 
 const SNACK_PLATE: [number, number] = [700, 812], SNACK_REST: [number, number] = [700, 812 - 24 * 1.3], SNACK_MOUTH: [number, number] = [590, 800]; // 皿 / 皿の上のピンクの中心 / 口もとの中心
 const SNACK_SCALE = 1.3;
 const SNACK_TILT = (-10 * Math.PI) / 180; // 口もとで、少し傾く
+// 調べる・書くは、動作が続くあいだ繰り返す。モック docs/mock/props.html と同じ。
+const LOOP_IN = 0.9, LOOP_OUT = 0.4; // 現れる / しまう時間(秒)
+const LOOP_RISE = 40; // 下から上がってくる量(px)
+const RESEARCH_PAPER: [number, number] = [690, 826], RESEARCH_GLASS: [number, number] = [676, 790];
+const WRITE_PAPER: [number, number] = [690, 818], WRITE_TILT = (-8 * Math.PI) / 180, WRITE_SCALE = 1.2;
+const WRITE_CYCLE = 8.4; // 3 行書いて、紙が新しくなるまで(秒)
+const WRITE_WINDOWS: [number, number][] = [[0.6, 2.4], [2.9, 4.7], [5.2, 6.4]]; // 各行を書く時間
+const WRITE_Y = [-26, -2, 22], WRITE_X_END = [52, 52, 14], WRITE_X0 = -56; // 紙の中の座標
+const WRITE_ERASE: [number, number] = [7.6, 8.2];
 const BLINK_CLOSED = 0.13; // 秒
 const BLINK_MIN = 2;
 const BLINK_SPAN = 4; // 間隔は 2〜6 秒
@@ -145,6 +172,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
   let rabort = 0; // 読書が途中で終わったときの、しまう進み
   let nseq: number | null = null; // おやつの一連の経過時間。お茶と同じ仕組み
   let nabort = 0, snackJoin = 0;
+  let resV = 0, resT = 0; // 調べる: 現れ具合(0〜1)と、動き始めてからの時間
+  let wrV = 0, wrT = 0; // 書く: 同じ
 
   return {
     update(rawDt, v) {
@@ -162,6 +191,10 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       else if (rseq !== null) { rabort += dt / READ_ABORT; if (rabort >= 1) { rseq = null; rabort = 0; } }
       if (!reduced && v.snack) { if (nseq === null) { nseq = clamp(v.sceneSec, 0, TEA_LEN + 1); snackJoin = nseq; } nabort = 0; nseq = Math.min(nseq + dt, TEA_LEN + 1); }
       else if (nseq !== null) { nabort += dt / TEA_ABORT; if (nabort >= 1) { nseq = null; nabort = 0; } }
+      resV = clamp(resV + (!reduced && v.research ? dt / LOOP_IN : -dt / LOOP_OUT), 0, 1);
+      resT = resV > 0 ? resT + dt : 0;
+      wrV = clamp(wrV + (!reduced && v.write ? dt / LOOP_IN : -dt / LOOP_OUT), 0, 1);
+      wrT = wrV > 0 ? wrT + dt : 0;
       const snackOn = nseq !== null && v.snack;
       const readOn = rseq !== null && v.read;
       const teaOn = seq !== null && v.tea;
@@ -263,8 +296,36 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           bite1: 15 * ease5(seg(nseq, SNACK_BITE1)), bite2: 14 * ease5(seg(nseq, SNACK_BITE2)), time: nseq,
         };
       }
+      // 調べる: 紙の上を、虫めがねがゆっくり左右に動く
+      let research: ResearchPose | null = null;
+      if (resV > 0) {
+        const a = ease5(resV), rise = LOOP_RISE * (1 - a), sx = Math.sin(resT * 1.05), sy = Math.sin(resT * 2.1);
+        research = {
+          vis: a, paperX: RESEARCH_PAPER[0], paperY: RESEARCH_PAPER[1] + rise + Math.sin(resT * 2) * 3,
+          glassX: RESEARCH_GLASS[0] + 46 * sx, glassY: RESEARCH_GLASS[1] + rise + 10 * sy + Math.sin(resT * 2) * 3, glassTilt: (5 * sx * Math.PI) / 180,
+        };
+      }
+      // 書く: 羽根ペンが 1 行ずつ書く。3 行書くと、紙が新しくなる
+      let write: WritePose | null = null;
+      if (wrV > 0) {
+        const a = ease5(wrV), rise = LOOP_RISE * (1 - a), u = wrT % WRITE_CYCLE;
+        const lines: [number, number, number] = [0, 0, 0];
+        let px = WRITE_X_END[2]!, py = WRITE_Y[2]!;
+        WRITE_WINDOWS.forEach(([w0, w1], k) => {
+          const p = seg(u, [w0, w1]); lines[k] = p;
+          if (u >= w0 && u <= w1) { px = WRITE_X0 + (WRITE_X_END[k]! - WRITE_X0) * p; py = WRITE_Y[k]! + Math.sin(u * 14) * 1.2; }
+          else if (k < 2 && u > w1 && u < WRITE_WINDOWS[k + 1]![0]) { const q = ease5(seg(u, [w1, WRITE_WINDOWS[k + 1]![0]])); px = lerp(WRITE_X_END[k]!, WRITE_X0, q); py = lerp(WRITE_Y[k]!, WRITE_Y[k + 1]!, q) - 14 * Math.sin(Math.PI * q); }
+        });
+        if (u < WRITE_WINDOWS[0]![0]) { const q = ease5(seg(u, [0, WRITE_WINDOWS[0]![0]])); px = lerp(-20, WRITE_X0, q); py = lerp(-60, WRITE_Y[0]!, q); }
+        const py0 = WRITE_PAPER[1] + rise + Math.sin(wrT * 2) * 3;
+        write = {
+          vis: a, paperX: WRITE_PAPER[0], paperY: py0, lines, inkVis: 1 - ease5(seg(u, WRITE_ERASE)),
+          quillX: WRITE_PAPER[0] + WRITE_SCALE * (px * Math.cos(WRITE_TILT) - py * Math.sin(WRITE_TILT)),
+          quillY: py0 + WRITE_SCALE * (px * Math.sin(WRITE_TILT) + py * Math.cos(WRITE_TILT)),
+        };
+      }
       return {
-        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading, snack,
+        bodyX, bodyY, shadowScale: shadow, eyeX, eyeY, worryL: worry, worryR: -worry, sway, tea, reading, snack, research, write,
         murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,

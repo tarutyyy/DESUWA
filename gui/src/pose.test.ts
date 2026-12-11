@@ -272,3 +272,41 @@ test("おやつ: 目はお茶と同じ(閉じる → 笑顔 → 元の目)。途
   assert.ok(r2.find((x) => x.t >= 4.9)!.p.snack !== null);
   assert.equal(r2.find((x) => x.t >= 5.6)!.p.snack, null);
 });
+
+// ---- 調べる ----
+const researchOn = { ...base, research: true, lookX: 0.55, lookY: 0.45 }; // 調べるの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("調べる: 虫めがねと紙が現れ、動作が続くあいだ、左右に動き続ける。終わると、しまう", () => {
+  const r = run((t) => ({ ...researchOn, research: t < 20 }), 22);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.research;
+  assert.ok(at(0.01)!.vis < 0.05);
+  assert.ok(at(1.5)!.vis > 0.99);
+  const xs = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.research!.glassX);
+  assert.ok(Math.max(...xs) > 715 && Math.min(...xs) < 640); // 紙の上を左右に動く
+  assert.ok(at(19)!.vis > 0.99); // 続くあいだは、出たまま(繰り返して現れ直さない)
+  assert.equal(at(21), null); // 動作が終わると、しまう
+});
+
+test("調べる: 動きを減らす設定では出さない", () => {
+  const r = run(() => researchOn, 3, { reducedMotion: true });
+  assert.ok(r.every((x) => x.p.research === null));
+});
+
+// ---- 書く ----
+const writeOn = { ...base, write: true, lookX: 0.2, lookY: 0.55 }; // 書くの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("書く: 紙とペンが現れ、1 行ずつ書き、3 行書くと紙が新しくなって、また書く", () => {
+  const r = run(() => writeOn, 20);
+  const at = (s: number) => r.find((x) => x.t >= s)!.p.write!;
+  assert.ok(r[0]!.p.write!.vis < 0.05);
+  assert.ok(at(1.5).vis > 0.99);
+  assert.ok(at(1.5).lines[0] > 0 && at(1.5).lines[0] < 1 && at(1.5).lines[1] === 0); // 1 行目を書いている
+  assert.ok(at(3.2).lines[0] === 1 && at(3.2).lines[1] > 0); // 2 行目へ
+  assert.ok(at(6.5).lines[2] === 1 && at(6.5).inkVis === 1); // 3 行そろった
+  assert.ok(at(8.0).inkVis < 1); // 紙が新しくなる(消えていく)
+  assert.ok(at(8.4 + 1.5).lines[0] > 0 && at(8.4 + 1.5).lines[1] === 0); // また 1 行目から
+});
+
+test("書く: 動作が終わるとしまう", () => {
+  const r = run((t) => ({ ...writeOn, write: t < 5 }), 7);
+  assert.ok(r.find((x) => x.t >= 4.9)!.p.write !== null);
+  assert.equal(r.find((x) => x.t >= 5.6)!.p.write, null);
+});
