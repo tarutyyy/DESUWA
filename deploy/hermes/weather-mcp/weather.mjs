@@ -35,19 +35,41 @@ export async function getJson(fetchFn, url) {
   }
 }
 
+// 国土地理院の住所検索(鍵なし・無料)。「埼玉県富士見市」「渋谷区」のような日本の住所を、日本語のまま引ける。
+// 「赤羽」のように同じ名前が全国にある語や、施設名(〜ドーム)は、行政の名前(都道府県・市区町村)で1つに決まらないので使わない(null を返す)。
+async function searchGsi(fetchFn, word) {
+  const data = await getJson(fetchFn, `https://msearch.gsi.go.jp/address-search/AddressSearch?${new URLSearchParams({ q: word })}`);
+  if (!Array.isArray(data)) return null;
+  const titles = new Map();
+  for (const x of data) {
+    const t = x?.properties?.title;
+    if (typeof t === "string" && t.endsWith(word) && /[都道府県市区町村]$/.test(t) && Array.isArray(x.geometry?.coordinates)) titles.set(t, x.geometry.coordinates);
+  }
+  if (titles.size !== 1) return null;
+  const [[name, [longitude, latitude]]] = titles;
+  return { name, latitude, longitude, timezone: "Asia/Tokyo" };
+}
+
+// Open-Meteo の地名検索。日本の地名のほか、外国の都市や英字名も引ける。
+async function searchOpenMeteo(fetchFn, name) {
+  const q = new URLSearchParams({ name, count: "1", language: "ja" });
+  const data = await getJson(fetchFn, `https://geocoding-api.open-meteo.com/v1/search?${q}`);
+  const hit = data.results?.[0];
+  if (!hit) return null;
+  // 日本は「都道府県+市区町村+地名」、外国は「地名(国名)」
+  const label = hit.country_code === "JP"
+    ? [hit.admin1, hit.admin2, hit.name].filter((v, i, a) => v && a.indexOf(v) === i).join("")
+    : `${hit.name}${hit.country ? `(${hit.country})` : ""}`;
+  return { name: label, latitude: hit.latitude, longitude: hit.longitude, timezone: hit.timezone ?? "auto" };
+}
+
 export async function resolvePlace(fetchFn, place) {
   if (!place || !place.trim()) return DEFAULT_PLACE;
-  const search = async (name) => {
-    const q = new URLSearchParams({ name, count: "1", language: "ja" });
-    const data = await getJson(fetchFn, `https://geocoding-api.open-meteo.com/v1/search?${q}`);
-    return data.results?.[0];
-  };
   const word = place.trim();
-  // 「大阪」のように市の字が無いと見つからないことがあるので、見つからなければ「市」を付けて探す
-  const hit = (await search(word)) ?? (await search(`${word}市`));
-  if (!hit) throw new Error(`「${place}」という場所が見つかりませんでした`);
-  const name = [hit.admin1, hit.admin2, hit.name].filter((v, i, a) => v && a.indexOf(v) === i).join("");
-  return { name, latitude: hit.latitude, longitude: hit.longitude, timezone: hit.timezone ?? "auto" };
+  // 順に試す。「大阪」のように市の字が無いと見つからないことがあるので、「市」を付けた探し直しもする。
+  const found = (await searchGsi(fetchFn, word)) ?? (await searchOpenMeteo(fetchFn, word)) ?? (await searchOpenMeteo(fetchFn, `${word}市`));
+  if (!found) throw new Error(`「${place}」という場所が見つかりませんでした。都道府県と市区町村をつけた日本語(例: 埼玉県富士見市)か、英字名で試してください`);
+  return found;
 }
 
 const maxOf = (xs) => xs.reduce((m, v) => (v == null ? m : Math.max(m, v)), 0);

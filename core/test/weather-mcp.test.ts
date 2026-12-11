@@ -65,7 +65,7 @@ test("地名を指定すると、その場所を検索して使う。「市」�
   const text = await todayWeather(async (u: string) => {
     urls.push(u);
     if (u.includes("geocoding") && !u.includes("%E5%B8%82")) return json({});
-    if (u.includes("geocoding")) return json({ results: [{ name: "大阪市", admin1: "大阪府", latitude: 34.7, longitude: 135.5, timezone: "Asia/Tokyo" }] });
+    if (u.includes("geocoding")) return json({ results: [{ name: "大阪市", country_code: "JP", admin1: "大阪府", latitude: 34.7, longitude: 135.5, timezone: "Asia/Tokyo" }] });
     return json(forecast());
   }, "大阪");
   assert.match(text, /場所: 大阪府大阪市/);
@@ -111,4 +111,40 @@ test("設定: 天気の道具は「調べる」動作になる(組み込みの�
   const { makeClassifier } = await import("../src/engine/kinds.ts");
   const cfg = loadConfig(fileURLToPath(new URL("../config/engine.json", import.meta.url)));
   assert.equal(makeClassifier(cfg.toolKinds).classify("mcp__weather__get_today_weather"), "research");
+});
+
+const gsi = (titles: string[]) => titles.map((title, i) => ({ geometry: { coordinates: [139.5 + i, 35.8 + i] }, properties: { title } }));
+
+test("日本の住所は国土地理院で、日本語のまま引く(埼玉県富士見市)", async () => {
+  const urls: string[] = [];
+  const text = await todayWeather(async (u: string) => {
+    urls.push(u);
+    if (u.includes("msearch.gsi.go.jp")) return json(gsi(["埼玉県富士見市", "富士見市役所"]));
+    if (u.includes("geocoding")) throw new Error("地名検索は使わないはず");
+    return json(forecast());
+  }, "富士見市");
+  assert.match(text, /場所: 埼玉県富士見市\n/);
+  assert.match(urls.at(-1)!, /latitude=35\.8&longitude=139\.5/);
+});
+
+test("同じ名前が全国にある語(赤羽など)は国土地理院では決めず、Open-Meteo に任せる", async () => {
+  const text = await todayWeather(async (u: string) => {
+    if (u.includes("msearch.gsi.go.jp")) return json(gsi(["北海道美瑛町赤羽", "福島県石川町赤羽"]));
+    if (u.includes("geocoding")) return json({ results: [{ name: "赤羽", country_code: "JP", admin1: "東京都", admin2: "北区", latitude: 35.78, longitude: 139.72, timezone: "Asia/Tokyo" }] });
+    return json(forecast());
+  }, "赤羽");
+  assert.match(text, /場所: 東京都北区赤羽\n/);
+});
+
+test("どちらでも見つからない地名は、失敗のメッセージで書き方のヒントを返す", async () => {
+  await assert.rejects(todayWeather(async (u: string) => (u.includes("msearch") ? json([]) : json({})), "ほげ"), /都道府県と市区町村をつけた日本語/);
+});
+
+test("施設名(京セラドーム大阪)は国土地理院で採らず、外国の都市は「地名(国名)」にする", async () => {
+  const text = await todayWeather(async (u: string) => {
+    if (u.includes("msearch.gsi.go.jp")) return json(gsi(["京セラドーム大阪"]));
+    if (u.includes("geocoding")) return json({ results: [{ name: "パリ", country_code: "FR", country: "フランス", admin1: "イル・ド・フランス", latitude: 48.85, longitude: 2.35, timezone: "Europe/Paris" }] });
+    return json(forecast());
+  }, "大阪");
+  assert.match(text, /場所: パリ\(フランス\)\n/);
 });
