@@ -11,3 +11,4 @@
 | parts/hair-parts.png | 髪のパーツ一覧の確認用画像(`scripts/parts_sheet.py` で作り直せる) |
 | idle-props-later.md | おやつ・窓の外の小物の絵(MVP から外して後回し) |
 | post-mvp.md | MVP に含めないこと(web 検索・24時間試験・使用量確認・ログ閲覧の道具) |
+| after-mvp-handover.md | MVP のあとの引き継ぎ項目(次の候補) |
