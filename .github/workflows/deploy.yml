@@ -7,11 +7,13 @@ name: deploy
 on:
   push:
     branches: [main]
+  # PR では、試験と Lean の検証だけ動く(deploy は main のときだけ。秘密情報は PR に触らせない)
+  pull_request:
   workflow_dispatch:
 
-# 同時に2つ更新が走らないようにする。途中の更新は止めず、順番に待つ。
+# 同じ ref では、同時に2つ走らないようにする(main の更新は順番に待つ。PR の確認が更新を待たせない)。
 concurrency:
-  group: deploy
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
