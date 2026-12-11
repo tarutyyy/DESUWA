@@ -9,6 +9,7 @@ import { ResearchSet } from "./ResearchSet.tsx";
 import { SnackSet } from "./SnackSet.tsx";
 import { TeaSet } from "./TeaSet.tsx";
 import { createPoseEngine, SWAY_NAMES } from "./pose.ts";
+import { WriteSet } from "./WriteSet.tsx";
 import type { Pose } from "./pose.ts";
 import type { CharacterValues } from "./stage.ts";
 
@@ -90,6 +91,14 @@ function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
     set("ResearchPaper", "transform", `translate(${num(rs.paperX)} ${num(rs.paperY)}) rotate(-7) scale(1.2)`);
     set("ResearchGlass", "transform", `translate(${num(rs.glassX)} ${num(rs.glassY)}) rotate(${num(deg(rs.glassTilt))}) scale(1.2)`);
   }
+  const wr = p.write;
+  set("WriteSet", "opacity", num(wr?.vis ?? 0));
+  if (wr) {
+    set("WritePaper", "transform", `translate(${num(wr.paperX)} ${num(wr.paperY)}) rotate(-8) scale(1.2)`);
+    set("WriteLines", "opacity", num(wr.inkVis));
+    wr.lines.forEach((p01, k) => set(`WriteLine${k}`, "stroke-dashoffset", num(100 * (1 - p01))));
+    set("WriteQuill", "transform", `translate(${num(wr.quillX)} ${num(wr.quillY)}) scale(1.15)`);
+  }
   const rd = p.reading;
   set("ReadLorgnette", "opacity", num(rd?.lorgnetteVis ?? 0));
   set("ReadBook", "opacity", num(rd?.bookVis ?? 0));
@@ -136,5 +145,5 @@ export function SvgCharacter({ values, clock, onFrame, bookShape }: { values: Ch
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /><SnackSet /><ResearchSet /><ReadingSet /></svg>;
+  return <svg ref={svg} className="character" viewBox="0 0 1024 1024" aria-hidden="true">{TREE}<TeaSet /><SnackSet /><ResearchSet /><WriteSet /><ReadingSet /></svg>;
 }
