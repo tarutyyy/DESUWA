@@ -9,3 +9,4 @@
 | gaze-on-tap.md | タップした場所に目を向ける機能の方針(保留) |
 | design-prompts.md | 画面デザインを Claude に作らせるためのプロンプト(使い捨て) |
 | parts/hair-parts.png | 髪のパーツ一覧の確認用画像(`scripts/parts_sheet.py` で作り直せる) |
+| idle-props-later.md | おやつ・窓の外の小物の絵(MVP から外して後回し) |
