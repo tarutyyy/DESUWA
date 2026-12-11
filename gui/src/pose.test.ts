@@ -4,7 +4,7 @@ import { createPoseEngine, MIN_OPEN } from "./pose.ts";
 import { BOOK_OPEN } from "./readingBook.ts";
 import type { CharacterValues } from "./stage.ts";
 
-const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, sceneSec: 0 };
+const base: CharacterValues = { bodyMotion: "breath", lookX: 0, lookY: 0, eyeOpen: 1, worry: 0, happy: 0, tea: false, read: false, faint: false, sceneSec: 0 };
 const noRandom = () => 0; // 乱数なし: まばたきは 2 秒ちょうどから
 function run(values: (t: number) => CharacterValues, seconds: number, opts: Parameters<typeof createPoseEngine>[0] = { random: noRandom }) {
   const e = createPoseEngine(opts);
@@ -234,4 +234,13 @@ test("読書: 動作に入ってから時間がたっているときは、続き
   assert.equal(mid.find((x) => x.t >= 6.5)!.p.reading, null); // 10.7 秒で退場
   const over = run(() => ({ ...readOn, sceneSec: 30 }), 2);
   assert.ok(over.every((x) => x.p.reading === null));
+});
+
+test("×× の目: 開いた目をいったん消して(何も出ない状態を通して)から ×× が出る。開いた目は出ない", () => {
+  const frames = run((t) => ({ ...base, faint: t > 1 }), 3);
+  const last = frames[frames.length - 1]!.p;
+  assert.equal(last.faint, 1);
+  assert.equal(last.eyeVis, 0);
+  assert.equal(last.happy, 0);
+  assert.ok(frames.some(({ p: f }) => f.faint === 0 && f.eyeVis === 0), "空白の瞬間がある");
 });

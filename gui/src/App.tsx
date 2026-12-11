@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatScreen } from "./ChatScreen.tsx";
 import type { Mode } from "./types.ts";
-import { DOZE_TEXT, DOZE_TEXT_DEGRADED } from "./doze.ts";
+import { DOZE_TEXT, FAINT_TEXT } from "./doze.ts";
 import { Home } from "./Home.tsx";
 // 調査盤(お嬢様の上下の限界の調査)は、調査を終えたので、無効にしてある(再開するときは、下の「調査盤」のコメントを外す)。
 // import { CharacterLimits } from "./CharacterLimits.tsx";
@@ -18,7 +18,7 @@ import { useChat } from "./useChat.ts";
 import { useCoreState } from "./useCoreState.ts";
 import { followVisualViewport, lockPageScroll } from "./visualViewport.ts";
 
-const LINK_TEXT: Record<LinkStatus, string> = { connecting: "接続中…", open: "つながっています", closed: "切断中(つなぎ直しています)" };
+const LINK_TEXT: Record<LinkStatus, string> = { connecting: "", open: "つながっています", closed: "切断中(つなぎ直しています)" };
 
 export function App() {
   // 開発用の合図(/#stage)。付け足しただけ(再読み込みなし)でも効くように、ハッシュの変化を見る
@@ -76,7 +76,7 @@ function Main() {
   const toggleVp = () => setVpOn((on) => { try { localStorage.setItem("desuwa.vp", on ? "0" : "1"); } catch { /* 覚えられなくてもよい */ } return !on; });
   // const changeFeet = (n: number | null) => { setFeet(n); try { if (n === null) localStorage.removeItem("desuwa.feet"); else localStorage.setItem("desuwa.feet", String(n)); } catch { /* 同上 */ } };
   const go = (s: Screen) => { touch(); setScreen(s); };
-  const linkText = core.lineDozing ? DOZE_TEXT : core.dozing ? DOZE_TEXT_DEGRADED : core.status === "open" ? LINK_TEXT.open : LINK_TEXT.connecting;
+  const linkText = core.lineDozing ? DOZE_TEXT : core.faint ? FAINT_TEXT : core.status === "open" ? LINK_TEXT.open : LINK_TEXT.connecting;
 
   return (
     <main className="app" data-screen={screen}>
@@ -85,8 +85,8 @@ function Main() {
       <button type="button" className="vp-toggle" aria-pressed={vpOn} onClick={toggleVp}>枠</button>
       {/* 調査盤の「調査」ボタン(無効): <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button> */}
       {screen === "home"
-        ? <Home chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.dozing} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
-        : <ChatScreen chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.dozing} linkText={linkText} onHome={() => go("home")} />}
+        ? <Home chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
+        : <ChatScreen chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} onHome={() => go("home")} />}
     </main>
   );
 }

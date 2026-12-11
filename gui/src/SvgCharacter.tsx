@@ -40,7 +40,19 @@ function draw(item: ArtItem): ReactNode {
   const [w, h, r] = item.rect ?? [0, 0, 0];
   return <rect {...common} x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />;
 }
-const TREE = draw(ART as ArtNode);
+// ×× の目(Hermes かモデルの調子が悪いとき)。characterArt.ts は自動生成で手で直せないので、ここで目の群れ(Eyes)へ足す。
+// 位置は、開いた目(LeftEye / RightEye)と同じ。喜びの弧と同じ太さ・色の、ばってん。
+const X_EYE_D = "M-32 -32L32 32M32 -32L-32 32";
+function withFaintEyes(n: ArtItem): ArtItem {
+  if (n.t !== "node") return n;
+  if (n.name !== "Eyes") return { ...n, children: n.children.map(withFaintEyes) };
+  const mk = (side: "Left" | "Right"): ArtItem => {
+    const b = n.children.find((c) => c.name === `${side}Eye`) ?? n;
+    return { t: "shape", name: `${side}EyeFaint`, x: b.x, y: b.y, opacity: 0, stroke: "#20201D", strokeWidth: 20, cap: "round", join: "round", d: X_EYE_D };
+  };
+  return { ...n, children: [...n.children, mk("Left"), mk("Right")] };
+}
+const TREE = draw(withFaintEyes(ART));
 
 const bookKey = new WeakMap<Element, string>(); // 本の絵を、開き・めくりが変わったときだけ入れ替える
 
@@ -55,6 +67,7 @@ function apply(els: Map<string, Element>, p: Pose, shape: BookShape) {
     set(name, "opacity", num(p.eyeVis));
   }
   set("LeftEyeHappy", "opacity", num(p.happy)); set("RightEyeHappy", "opacity", num(p.happy));
+  set("LeftEyeFaint", "opacity", num(p.faint)); set("RightEyeFaint", "opacity", num(p.faint));
   const tea = p.tea;
   set("TeaSet", "opacity", num(tea?.vis ?? 0));
   if (tea) {

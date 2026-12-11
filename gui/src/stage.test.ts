@@ -108,3 +108,10 @@ test("読書のデバッグ画面: #read のときだけ出す", () => {
   assert.equal(isReadDebug("#read"), true);
   for (const h of ["", "#", "#tea", "#reading"]) assert.equal(isReadDebug(h), false, h);
 });
+
+test("valuesFor: 不調(faint)は目を閉じずに ×× にする。回線の居眠りのほうが優先", () => {
+  assert.equal(valuesFor(null, false, false, 0, true).faint, true);
+  assert.equal(valuesFor(null, false, false, 0, true).eyeOpen, 1);
+  assert.equal(valuesFor(null, true, false, 0, true).faint, false);
+  assert.equal(valuesFor(null, false).faint, false);
+});

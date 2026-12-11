@@ -15,6 +15,7 @@ export type Pose = {
   eyeOpen: number; // 目の縦の開き(0.08〜1)
   worryL: number; worryR: number; // 目の傾き(左右で逆向き)
   happy: number; // 喜びの弧の濃さ
+  faint: number; // ×× の目(Hermes かモデルの調子が悪いとき)の濃さ
   eyeVis: number; // 通常の目(開いた目・閉じた目)の濃さ。目の種類を替えるときは、いったん 0(何も出ない)を通る
   sway: Record<SwayName, number>; // 揺れの角度
   murmur: boolean; // お茶を飲み終えて、つぶやく間(吹き出しは、画面の側が出す。言葉は bubbleView.ts)
@@ -61,7 +62,7 @@ const SWAY_SPEC: Record<SwayName, [amp: number, periodSec: number]> = {
 };
 // 目の種類(開いた目 / 閉じた目 / 喜びの弧)を替えるときは、直接つながず、いったん何も出ない状態を通す(出す → 空白 → 現れる)
 const EYE_OUT = 0.15, EYE_BLANK = 0.05, EYE_IN = 0.2; // 秒
-type EyeKind = "open" | "closed" | "happy";
+type EyeKind = "open" | "closed" | "happy" | "faint";
 // お茶の一連の動きの時刻表(秒)。モック docs/mock/tea-cup.html と同じ。着いてから傾け始める → ひと口 → 戻す → 笑顔 → 退場
 const TEA_FADE_IN = 0.9, TEA_FADE_OUT: [number, number] = [10.6, 11.4];
 const TEA_GO: [number, number] = [1.6, 3.3], TEA_BACK: [number, number] = [7.5, 9.0]; // 口もとへ運ぶ / 皿へ戻す
@@ -150,7 +151,7 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
       const readFront = readOn && rseq !== null ? 1 - ease5(seg(rseq, READ_LOOK_IN)) * (1 - ease5(seg(rseq, READ_LOOK_OUT))) : 0;
       const front = Math.max(lookW, readFront);
       const tx = v.lookX * LOOK_X * (1 - front), ty = v.lookY * LOOK_Y * (1 - front), tw = v.worry * WORRY_RAD, th = v.happy;
-      const target: EyeKind = teaKind ?? (v.happy > 0.5 ? "happy" : v.eyeOpen < 0.5 ? "closed" : "open");
+      const target: EyeKind = v.faint ? "faint" : teaKind ?? (v.happy > 0.5 ? "happy" : v.eyeOpen < 0.5 ? "closed" : "open");
       const to = blinking ? MIN_OPEN : Math.max(v.eyeOpen, MIN_OPEN);
       if (shown === null) shown = target;
       if (shown !== target) {
@@ -228,7 +229,8 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
         murmur: teaOn && seq !== null && seq >= TEA_MURMUR[0] && seq < TEA_MURMUR[1],
         eyeOpen: shown === "closed" ? MIN_OPEN : open,
         happy: shown === "happy" ? eyeA : 0,
-        eyeVis: shown === "happy" ? 0 : eyeA,
+        faint: shown === "faint" ? eyeA : 0,
+        eyeVis: shown === "happy" || shown === "faint" ? 0 : eyeA,
       };
     },
   };

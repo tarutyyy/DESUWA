@@ -11,6 +11,7 @@ export function StageDebug() {
   const [activity, setActivity] = useState<Activity>("tea");
   const [expression, setExpression] = useState<Expression>("neutral");
   const [dozing, setDozing] = useState(false);
+  const [faint, setFaint] = useState(false);
   const [placement, setPlacement] = useState(DEFAULT_PLACEMENT);
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const state = stateOf(activity, expression);
@@ -31,7 +32,7 @@ export function StageDebug() {
   return (
     <main className="dbg">
       <h1>舞台の確認(開発用)</h1>
-      <div className="dbg-stage"><Stage state={state} dozing={dozing} placement={placement} /></div>
+      <div className="dbg-stage"><Stage state={state} dozing={dozing} faint={faint} placement={placement} /></div>
       <fieldset><legend>していること</legend>
         {ACTIVITIES.map((a) => (
           <label key={a}><input type="radio" name="activity" checked={activity === a} onChange={() => pick(a, expression)} />{ACTIVITY_LABELS[a].text}</label>
@@ -44,13 +45,14 @@ export function StageDebug() {
       </fieldset>
       <fieldset><legend>居眠り(回線の不調。上から重ねる)</legend>
         <label><input type="checkbox" checked={dozing} onChange={(ev) => setDozing(ev.target.checked)} />居眠りにする</label>
+        <label><input type="checkbox" checked={faint} onChange={(ev) => setFaint(ev.target.checked)} />×× の目にする</label>
       </fieldset>
       <fieldset><legend>置き場所(動作とは別の値)</legend>
         {slider("x", 0, 1, 0.05)}{slider("y", 0.3, 1, 0.05)}{slider("scale", 0.3, 1.5, 0.05)}
         <button type="button" onClick={() => setPlacement(DEFAULT_PLACEMENT)}>もどす</button>
       </fieldset>
       <p>見た組み合わせ: {seen.size} / {COMBINATION_COUNT} <button type="button" onClick={walkAll}>全部を順に見る</button></p>
-      <pre aria-label="絵に渡している値">{JSON.stringify(valuesFor(state, dozing), null, 1)}</pre>
+      <pre aria-label="絵に渡している値">{JSON.stringify(valuesFor(state, dozing, false, 0, faint), null, 1)}</pre>
     </main>
   );
 }

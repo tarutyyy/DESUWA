@@ -13,7 +13,7 @@ import type { ChatApi } from "./useChat.ts";
 
 // ホーム画面。キャラクターが大きくいて、タップや短い入力で、軽く話せる。放っておいても、振る舞いを眺められる。
 // 上下の「使えない余白」(切り欠き・ホームバー)には、何も置かない(env(safe-area-inset-*) の内側に置く)。
-export function Home({ chat, state, activityStartedAt = null, dozing, linkText, date, onChat, feetPx = null }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; linkText: string; date: Date; onChat: () => void; feetPx?: number | null }) {
+export function Home({ chat, state, activityStartedAt = null, dozing, faint, linkText, date, onChat, feetPx = null }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; faint: boolean; linkText: string; date: Date; onChat: () => void; feetPx?: number | null }) {
   const [text, setText] = useState("");
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
@@ -75,11 +75,11 @@ export function Home({ chat, state, activityStartedAt = null, dozing, linkText, 
     <section ref={root} className="screen home" data-settled={settled} aria-label="ホーム画面">
       {/* 背景(Room)は、いったん外している。復活させるときは <Room date={date} /> をここへ。 */}
       <div className="home-top">
-        <span className="chip-link" data-dozing={dozing} role="status">{linkText}</span>
+        {linkText !== "" && <span className="chip-link" data-dozing={dozing || faint} role="status">{linkText}</span>}
         <button type="button" className="screen-btn" onClick={onChat}>チャット画面へ</button>
       </div>
       <div className="home-stage">
-        <Stage character={SvgCharacter} state={state} activityStartedAt={activityStartedAt} dozing={dozing} thinking={isThinking(chat.bubbles)} onPose={onPose} variant="bare" size={280} placement={placement} />
+        <Stage character={SvgCharacter} state={state} activityStartedAt={activityStartedAt} dozing={dozing} faint={faint} thinking={isThinking(chat.bubbles)} onPose={onPose} variant="bare" size={280} placement={placement} />
         <button type="button" className="home-touch" style={{ top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
