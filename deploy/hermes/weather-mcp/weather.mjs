@@ -52,12 +52,13 @@ export async function resolvePlace(fetchFn, place) {
 
 const maxOf = (xs) => xs.reduce((m, v) => (v == null ? m : Math.max(m, v)), 0);
 
-// 今日の天気を、お嬢様が読む文章にして返す。
-export async function todayWeather(fetchFn, place) {
+// 層1: 今日の天気を取って、決まった形のデータにする(文章にはしない)。
+// 将来、予定の場所ごとの報告や定期報告が、数字をそのまま使えるようにする。
+export async function fetchToday(fetchFn, place) {
   const where = await resolvePlace(fetchFn, place);
   const q = new URLSearchParams({
     latitude: String(where.latitude), longitude: String(where.longitude), timezone: where.timezone, forecast_days: "1",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min",
     hourly: "precipitation_probability,precipitation",
     current: "temperature_2m",
   });
@@ -68,16 +69,37 @@ export async function todayWeather(fetchFn, place) {
   const hourMm = data.hourly.precipitation ?? [];
   // いまの時刻(その場所の)。過ぎた時間の雨は、傘の判断から除く。
   const nowHour = Number((data.current?.time ?? "T00").split("T")[1].slice(0, 2));
-  const prob = maxOf(hours.slice(nowHour));
-  const mm = Math.round(hourMm.slice(nowHour).reduce((a, v) => a + (v ?? 0), 0) * 10) / 10;
-  const band = (from, to) => (to <= nowHour ? "(過ぎました)" : `${maxOf(hours.slice(Math.max(from, nowHour), to))}%`);
+  const rainProbMax = maxOf(hours.slice(nowHour));
+  const rainMm = Math.round(hourMm.slice(nowHour).reduce((a, v) => a + (v ?? 0), 0) * 10) / 10;
+  // 時間帯ごとの降水確率(最大)。過ぎた時間帯は null。
+  const band = (from, to) => (to <= nowHour ? null : maxOf(hours.slice(Math.max(from, nowHour), to)));
+  return {
+    place: where.name,
+    date: d.time[0],
+    nowHour,
+    weather: describeCode(d.weather_code[0]),
+    tempMax: Math.round(d.temperature_2m_max[0]),
+    tempMin: Math.round(d.temperature_2m_min[0]),
+    rainProbMax, // これから今夜までの最大(%)
+    rainMm, // これから今夜までの合計(mm)
+    bands: { morning: band(6, 12), noon: band(12, 18), night: band(18, 24) },
+    umbrella: umbrellaAdvice(rainProbMax, rainMm),
+  };
+}
+
+// 層2: データを、お嬢様が読む文章にする。
+export function formatToday(w) {
+  const b = (v) => (v === null ? "(過ぎました)" : `${v}%`);
   return [
-    `場所: ${where.name}`,
-    `日付: ${d.time[0]}(今日)`,
-    `天気: ${describeCode(d.weather_code[0])}`,
-    `気温: 最高 ${Math.round(d.temperature_2m_max[0])}℃ / 最低 ${Math.round(d.temperature_2m_min[0])}℃`,
-    `これからの降水確率(最大): ${prob}%、これからの降水量の合計: ${mm}mm(現在 ${nowHour}時台)`,
-    `時間帯ごとの降水確率(最大): 朝(6〜12時) ${band(6, 12)} / 昼(12〜18時) ${band(12, 18)} / 夜(18〜24時) ${band(18, 24)}`,
-    `傘の目安(これから今夜まで): ${umbrellaAdvice(prob, mm)}`,
+    `場所: ${w.place}`,
+    `日付: ${w.date}(今日)`,
+    `天気: ${w.weather}`,
+    `気温: 最高 ${w.tempMax}℃ / 最低 ${w.tempMin}℃`,
+    `これからの降水確率(最大): ${w.rainProbMax}%、これからの降水量の合計: ${w.rainMm}mm(現在 ${w.nowHour}時台)`,
+    `時間帯ごとの降水確率(最大): 朝(6〜12時) ${b(w.bands.morning)} / 昼(12〜18時) ${b(w.bands.noon)} / 夜(18〜24時) ${b(w.bands.night)}`,
+    `傘の目安(これから今夜まで): ${w.umbrella}`,
   ].join("\n");
 }
+
+// 窓口(server.mjs)が使う入口。取得して文章にする。
+export const todayWeather = async (fetchFn, place) => formatToday(await fetchToday(fetchFn, place));

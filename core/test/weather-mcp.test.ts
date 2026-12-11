@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 // @ts-expect-error 型のない .mjs
-import { todayWeather, umbrellaAdvice, describeCode, getJson } from "../../deploy/hermes/weather-mcp/weather.mjs";
+import { todayWeather, fetchToday, formatToday, umbrellaAdvice, describeCode, getJson } from "../../deploy/hermes/weather-mcp/weather.mjs";
 
 const forecast = (over: Record<string, unknown> = {}) => ({
   current: { time: "2026-12-11T09:00" },
@@ -42,6 +42,15 @@ test("場所を省略すると赤羽の予報で、傘が必要と伝える", as
   assert.match(text, /最高 13℃ \/ 最低 5℃/);
   assert.match(text, /昼\(12〜18時\) 80%/);
   assert.match(text, /傘は必要です/);
+});
+
+test("層を分ける: 取得はデータを返し、文章はそのデータだけから作る", async () => {
+  const w = await fetchToday(async () => json(forecast()));
+  assert.deepEqual(w, {
+    place: "東京都北区赤羽", date: "2026-12-11", nowHour: 9, weather: "雨", tempMax: 13, tempMin: 5,
+    rainProbMax: 80, rainMm: 6, bands: { morning: 0, noon: 80, night: 0 }, umbrella: "傘は必要です",
+  });
+  assert.match(formatToday({ ...w, bands: { ...w.bands, morning: null } }), /朝\(6〜12時\) \(過ぎました\)/);
 });
 
 test("過ぎた時間の雨は、傘の判断に入れない", async () => {
