@@ -39,7 +39,7 @@ export const LOOK_BY_ACTIVITY: Record<Activity, Look> = {
   window: { lookX: -0.9, lookY: -0.35, bodyMotion: "breath" },
   listening: { lookX: 0, lookY: 0.05, bodyMotion: "breath" },
   speaking: { lookX: 0.1, lookY: 0, bodyMotion: "shake" },
-  research: { lookX: 0.55, lookY: 0.45, bodyMotion: "breath" },
+  research: { lookX: 0, lookY: 0.12, bodyMotion: "breath" },
   write: { lookX: 0.2, lookY: 0.55, bodyMotion: "breath" },
   task: { lookX: 0, lookY: -0.15, bodyMotion: "breath" },
 };

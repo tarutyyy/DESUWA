@@ -26,11 +26,10 @@ export type Pose = {
   write: WritePose | null; // 書くの紙と羽根ペン。出ていないときは null
 };
 
-// 調べるの虫めがねと紙の姿勢(絵の座標。角度はラジアン)。形は ResearchSet.tsx。動作が続くあいだ、動き続ける。
+// 調べるの虫めがねの姿勢(絵の座標)。形は ResearchSet.tsx。画面の左の目(お嬢様の右の目)に押しあて、動作が続くあいだ、のぞき込む。
 export type ResearchPose = {
   vis: number; // 全体の濃さ
-  paperX: number; paperY: number;
-  glassX: number; glassY: number; glassTilt: number; // 虫めがね(レンズの中心)の位置・傾き
+  glassX: number; glassY: number; glassScale: number; // 虫めがね(レンズの中心)の位置・大きさ。目と一緒に動く
 };
 
 // 書くの紙と羽根ペンの姿勢。形は WriteSet.tsx。動作が続くあいだ、1 行ずつ書き続ける。
@@ -124,8 +123,9 @@ const SNACK_TILT = (-10 * Math.PI) / 180; // 口もとで、少し傾く
 // 調べる・書くは、動作が続くあいだ繰り返す。モック docs/mock/props.html と同じ。
 const LOOP_IN = 0.9, LOOP_OUT = 0.4; // 現れる / しまう時間(秒)
 const LOOP_RISE = 40; // 下から上がってくる量(px)
-const RESEARCH_PAPER: [number, number] = [690, 826], RESEARCH_GLASS: [number, number] = [676, 790];
-const WRITE_PAPER: [number, number] = [690, 818], WRITE_TILT = (-8 * Math.PI) / 180, WRITE_SCALE = 1.2;
+const RESEARCH_EYE: [number, number] = [418, 580]; // 押しあてる目(画面の左)の中心。レンズは、ここに重なる
+// 紙とペンは、お嬢様の右手の側(画面の左)
+const WRITE_PAPER: [number, number] = [328, 818], WRITE_TILT = (8 * Math.PI) / 180, WRITE_SCALE = 1.2;
 const WRITE_CYCLE = 8.4; // 3 行書いて、紙が新しくなるまで(秒)
 const WRITE_WINDOWS: [number, number][] = [[0.6, 2.4], [2.9, 4.7], [5.2, 6.4]]; // 各行を書く時間
 const WRITE_Y = [-26, -2, 22], WRITE_X_END = [52, 52, 14], WRITE_X0 = -56; // 紙の中の座標
@@ -296,13 +296,13 @@ export function createPoseEngine(opts: { random?: () => number; reducedMotion?: 
           bite1: 15 * ease5(seg(nseq, SNACK_BITE1)), bite2: 14 * ease5(seg(nseq, SNACK_BITE2)), time: nseq,
         };
       }
-      // 調べる: 紙の上を、虫めがねがゆっくり左右に動く
+      // 調べる: 左の目に虫めがねを押しあてて、ゆっくりのぞき込む(目・体の呼吸と一緒に動く)
       let research: ResearchPose | null = null;
       if (resV > 0) {
-        const a = ease5(resV), rise = LOOP_RISE * (1 - a), sx = Math.sin(resT * 1.05), sy = Math.sin(resT * 2.1);
+        const a = ease5(resV), rise = LOOP_RISE * (1 - a);
         research = {
-          vis: a, paperX: RESEARCH_PAPER[0], paperY: RESEARCH_PAPER[1] + rise + Math.sin(resT * 2) * 3,
-          glassX: RESEARCH_GLASS[0] + 46 * sx, glassY: RESEARCH_GLASS[1] + rise + 10 * sy + Math.sin(resT * 2) * 3, glassTilt: (5 * sx * Math.PI) / 180,
+          vis: a, glassX: RESEARCH_EYE[0] - rise * 0.5 + eyeX + bodyX + Math.sin(resT * 1.3) * 4,
+          glassY: RESEARCH_EYE[1] + rise + eyeY + bodyY + Math.sin(resT * 1.9) * 3, glassScale: 1 + 0.04 * Math.sin(resT * 1.6),
         };
       }
       // 書く: 羽根ペンが 1 行ずつ書く。3 行書くと、紙が新しくなる

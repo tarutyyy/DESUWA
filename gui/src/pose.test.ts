@@ -274,14 +274,13 @@ test("おやつ: 目はお茶と同じ(閉じる → 笑顔 → 元の目)。途
 });
 
 // ---- 調べる ----
-const researchOn = { ...base, research: true, lookX: 0.55, lookY: 0.45 }; // 調べるの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
-test("調べる: 虫めがねと紙が現れ、動作が続くあいだ、左右に動き続ける。終わると、しまう", () => {
+const researchOn = { ...base, research: true, lookX: 0, lookY: 0.12 }; // 調べるの動作の、目の向き(stage.ts の LOOK_BY_ACTIVITY と同じ)
+test("調べる: 虫めがねが現れ、動作が続くあいだ、左の目にあてたまま。終わると、しまう", () => {
   const r = run((t) => ({ ...researchOn, research: t < 20 }), 22);
   const at = (s: number) => r.find((x) => x.t >= s)!.p.research;
   assert.ok(at(0.01)!.vis < 0.05);
   assert.ok(at(1.5)!.vis > 0.99);
-  const xs = r.filter((x) => x.t > 1 && x.t < 19).map((x) => x.p.research!.glassX);
-  assert.ok(Math.max(...xs) > 715 && Math.min(...xs) < 640); // 紙の上を左右に動く
+  assert.ok(Math.abs(at(1.5)!.glassX - 418) < 8 && Math.abs(at(1.5)!.glassY - 580) < 10); // 左の目に押しあてている
   assert.ok(at(19)!.vis > 0.99); // 続くあいだは、出たまま(繰り返して現れ直さない)
   assert.equal(at(21), null); // 動作が終わると、しまう
 });
