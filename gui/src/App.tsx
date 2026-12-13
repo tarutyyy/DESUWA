@@ -81,8 +81,9 @@ function Main() {
   return (
     <main className="app" data-screen={screen}>
       {/* 調査盤(無効): {screen === "home" && limits && <CharacterLimits feet={feet} onFeet={changeFeet} />} */}
-      {vpOn && <ViewportDebug />}
-      <button type="button" className="vp-toggle" aria-pressed={vpOn} onClick={toggleVp}>枠</button>
+      {/* 「枠」は開発用。本番のビルドには出さない(チャット画面の左上と重なるため) */}
+      {import.meta.env.DEV && vpOn && <ViewportDebug />}
+      {import.meta.env.DEV && <button type="button" className="vp-toggle" aria-pressed={vpOn} onClick={toggleVp}>枠</button>}
       {/* 調査盤の「調査」ボタン(無効): <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button> */}
       {screen === "home"
         ? <Home chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
