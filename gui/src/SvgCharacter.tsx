@@ -62,6 +62,7 @@ function withHeadwear(n: ArtItem): ArtItem {
   if (n.t !== "node") return n;
   if (n.name !== "FloatingBody") return { ...n, children: n.children.map(withHeadwear) };
   const [hair, ...rest] = n.children;
+  if (!hair) return n;
   return { ...n, children: [HEADWEAR.RibbonLeft, HEADWEAR.RibbonRight, hair, HEADWEAR.Headband, ...rest] };
 }
 const TREE = draw(withHeadwear(withFaintEyes(ART)));
