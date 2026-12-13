@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { Send } from "lucide-react";
+import { isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { StateMessage } from "./labels.ts";
 import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleView.ts";
 import type { Pose } from "./pose.ts";
@@ -15,6 +16,15 @@ import type { ChatApi } from "./useChat.ts";
 // 上下の「使えない余白」(切り欠き・ホームバー)には、何も置かない(env(safe-area-inset-*) の内側に置く)。
 export function Home({ chat, state, activityStartedAt = null, dozing, faint, linkText, date, onChat, feetPx = null }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; faint: boolean; linkText: string; date: Date; onChat: () => void; feetPx?: number | null }) {
   const [text, setText] = useState("");
+  const [touch] = useState(isTouchDevice); // スマホでは Enter が改行(送るのは、右の送信ボタン)
+  const input = useRef<HTMLTextAreaElement>(null);
+  // 文字が増えたら、欄を縦に伸ばす(上限は CSS の max-height。超えたら、欄の中でスクロール)
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);
   const [murmur, setMurmur] = useState(false); // お茶を飲み終えて、つぶやいている間(絵の姿勢が決める)
@@ -68,6 +78,13 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
     if (!(await chat.send(sent))) setText((cur) => (cur === "" ? sent : cur));
   }
 
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (shouldSendOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode, touch })) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  }
+
   // 開発用の調査盤が、足もとの高さ(下端から px)を指定しているときだけ、置き場所を変える
   const placement = feetPx !== null ? { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) } : belowY !== null ? { ...HOME_PLACEMENT, y: belowY } : HOME_PLACEMENT;
   const say = homeSay(tapLine, latest, visible, murmur);
@@ -89,12 +106,15 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}
         <form className="inputbar" onSubmit={(e) => void submit(e)}>
-          <input
+          <textarea
+            ref={input}
+            rows={1}
             value={text}
             placeholder="お嬢様に話しかける"
             autoComplete="off"
             aria-label="発言"
             onChange={(e) => { setText(e.target.value); chat.notifyTyping(e.target.value); }}
+            onKeyDown={onKeyDown}
           />
           <button type="submit" className="send" disabled={text.trim() === ""} aria-label="送る"><Send size={20} aria-hidden="true" /></button>
         </form>
