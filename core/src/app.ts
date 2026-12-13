@@ -20,6 +20,7 @@ import { createEventsHandler, MAX_EVENTS_BODY_BYTES } from "./events-handler.ts"
 import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 import { headerOne, postGuard, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
+import { createCronRelay } from "./cron-relay.ts";
 import { createHermesHealthPoller } from "./hermes-health.ts";
 import { createLinkHealth } from "./link-health.ts";
 import { createStateStream } from "./state-stream.ts";
@@ -39,6 +40,7 @@ export type AppDeps = {
   replyTimers?: Timers; // その打ち切りのタイマー(試験で差し替える)
   hermesHealth?: { intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の /health を定期に見る(居眠りの条件)。省略すると見ない(試験・開発用)
   linkTimers?: Timers; // 返事の失敗による不調の期限のタイマー(試験で差し替える)
+  cron?: { dir: string; intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の cron の結果(朝の一言など)を、お嬢様の発言として画面へ流す。省略すると見ない
   guiDir?: string; // 画面(ビルドした静的ファイル)のフォルダ。省略すると、画面は配らない(404)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
@@ -114,6 +116,10 @@ export function createApp(deps: AppDeps) {
   // Hermes の /health を定期に見る(指定されたときだけ)。結果は、回線の調子の判断(link-health.ts)へ渡す。
   const poller = hermes && deps.hermesHealth
     ? createHermesHealthPoller({ baseUrl: deps.hermes!.baseUrl, fetch: deps.hermes!.fetch, timers: deps.hermesHealth.timers, intervalMs: deps.hermesHealth.intervalMs, onResult: (ok) => linkHealth.reportHealth(ok) })
+    : null;
+  // cron の結果は、ふつうの会話の返事が終わっているときだけ流す(言葉が混ざらないように)。
+  const cronRelay = deps.cron
+    ? createCronRelay({ dir: deps.cron.dir, publish: (e) => chatStream.publish(e), canSpeak: () => pendingReplies === 0, now, timers: deps.cron.timers, intervalMs: deps.cron.intervalMs, log })
     : null;
   let startChain: Promise<unknown> = Promise.resolve();
   const deliver = hermes && relay
@@ -215,6 +221,7 @@ export function createApp(deps: AppDeps) {
   // 止める: タイマーを消し、つなぎっぱなしの接続を先に閉じる(閉じないと、止まるのが遅れる)。
   function stop(): Promise<void> {
     poller?.stop();
+    cronRelay?.stop();
     linkHealth.stop();
     relay?.stop(); // 先に、読みかけの返事の流れを閉じる(駆動役を止めたあとに、状態を動かさないため)
     driver.stop();
@@ -226,5 +233,5 @@ export function createApp(deps: AppDeps) {
     });
   }
 
-  return { server, driver, chatStream, linkHealth, stop, startHealthCheck: () => poller?.start() };
+  return { server, driver, chatStream, linkHealth, stop, startHealthCheck: () => poller?.start(), startCron: () => cronRelay?.start() };
 }

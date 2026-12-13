@@ -8,6 +8,7 @@ const app = createApp({
   engineConfig: loadConfig(join(import.meta.dirname, "..", "config", "engine.json")),
   hermes: { baseUrl: config.hermesUrl, apiKey: config.hermesApiKey },
   hermesHealth: {}, // Hermes の /health を 5 秒ごとに見る(居眠りの条件)
+  cron: config.cronOutputDir ? { dir: config.cronOutputDir } : undefined,
   guiDir: resolve(config.guiDir),
   maxChatChars: config.maxChatChars,
   replyTimeoutMs: config.replyTimeoutMs,
@@ -17,6 +18,7 @@ app.driver.subscribe((state) => console.log(`state: ${JSON.stringify(state)}`));
 console.log(`state: ${JSON.stringify(app.driver.current())}`);
 
 app.startHealthCheck();
+app.startCron();
 app.server.listen(config.port, "0.0.0.0", () => console.log(`core: listening on ${config.port}`));
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
