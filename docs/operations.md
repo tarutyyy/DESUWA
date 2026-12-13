@@ -43,6 +43,14 @@ docker exec desuwa-hermes-1 sh -c 'grep -i tool /opt/data/logs/agent.log | tail 
 
 `link: 不調` の行が出たら、Hermes の `/health` が 2 回続けて失敗したか、返事が失敗している。
 
+## 定期の仕事(cron)と記憶(2026-12-13 追加)
+
+- **朝の一言**: 毎朝 7 時(日本時間)、お嬢様が天気と傘の話をする。登録は、ミニ PC の `~/DESUWA` で `./deploy/setup-cron.sh`(何度実行しても増えない)。今すぐ試すには `docker compose exec hermes hermes cron run <ジョブ名札>`(名札は `hermes cron list` で見る)。
+- **届き方**: Hermes が `cron/output/` に結果のファイルを書き、コアが読み取り専用で見せてもらって、15 秒ごとに新しいファイルを拾い、お嬢様の発言として画面へ流す(`core/src/cron-relay.ts`)。コアは Hermes と同じ利用者(10000)で動く(ファイルが Hermes の利用者しか読めないため)。
+- **取りこぼし**: コアが止まっている間に終わったジョブの言葉は、流さない(起動時にすでにあるファイルは、流し済みとして扱う)。会話の返事の最中に終わったものは、返事が終わってから流す。
+- **今の限界**: 朝の一言の間、お嬢様の状態(話している動き)は変わらない。言葉だけが出る。
+- **記憶**: `deploy/hermes/SOUL.md` の「覚えること・思い出すこと」で、記憶の道具と過去会話の検索を使うよう指示している。効き具合を見て、文面を直す。覚えた内容は `docker compose exec hermes sh -c 'cat /opt/data/memories/*.md'` で読める。
+
 ## 安全の前提
 
 - 公開は Tailscale の中だけ(`tailscale serve`。`funnel` は使わない)。核はホストの 127.0.0.1 にだけ開く。Hermes の箱は、ホストへ公開しない。

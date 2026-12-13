@@ -41,17 +41,40 @@ services:
       core:
         condition: service_healthy   # 通知の受け口を先に立てる
 
+  # cron の出力フォルダを先に作る(コアが読み取り専用で見せてもらう。無いと、初回の起動でコアが立ち上がれない)。
+  # 持ち主は Hermes の利用者(10000)にそろえる。ここを変えると、Hermes が出力を書けなくなる。
+  hermes-init:
+    image: busybox:1.37
+    command: ["sh", "-c", "mkdir -p /d/cron/output && chown 10000:10000 /d/cron /d/cron/output"]
+    volumes:
+      - hermes-data:/d
+    restart: "no"
+
   core:
     build:
       context: .   # 画面のビルド(gui/)も含めるため、根から
       dockerfile: core/Dockerfile
     restart: unless-stopped
+    # cron の出力は Hermes の利用者(10000)だけが読めるファイルなので、コアも同じ利用者で動かす。
+    user: "10000:10000"
     mem_limit: 256m   # 待機時は約 40MB。共用機なので上限を置く
     environment:
       PORT: "8080"
       HERMES_URL: http://hermes:8642
       HERMES_API_KEY: ${API_SERVER_KEY:?}
       HOOK_SECRET: ${HOOK_SECRET:?}
+      CRON_OUTPUT_DIR: /hermes-cron-output   # 朝の一言など、cron の結果を、お嬢様の発言として画面へ流す
+    # Hermes の cron の出力だけを、読み取り専用で見せる(鍵などの入った他の場所は見せない)。
+    volumes:
+      - type: volume
+        source: hermes-data
+        target: /hermes-cron-output
+        read_only: true
+        volume:
+          subpath: cron/output
+    depends_on:
+      hermes-init:
+        condition: service_completed_successfully
     # ホストの 127.0.0.1 にだけ公開する。Tailscale へはホスト側の tailscale serve で出す。
     ports:
       - "127.0.0.1:${CORE_HOST_PORT:-8080}:8080"
