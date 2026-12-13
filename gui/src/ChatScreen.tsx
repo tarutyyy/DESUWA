@@ -1,7 +1,7 @@
 import { Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { countChars, shouldSendOnKey } from "./chatInput.ts";
+import { countChars, isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { ChatApi } from "./useChat.ts";
 import type { StateMessage } from "./labels.ts";
 import { ACTIVITY_LABELS, labelOf } from "./labels.ts";
@@ -13,6 +13,7 @@ import { MINI_PLACEMENT } from "./stage.ts";
 // チャット画面。テキスト中心。キャラクターは小さく、上の端に残す(居なくなると、状態が分からなくなるため)。
 export function ChatScreen({ chat, state, activityStartedAt = null, dozing, faint, linkText, onHome }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; faint: boolean; linkText: string; onHome: () => void }) {
   const [text, setText] = useState("");
+  const [touch] = useState(isTouchDevice); // スマホでは Enter が改行(送るのは、右の送信ボタン)
   const logRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true); // いちばん下を見ているときだけ、自動で追いかける
 
@@ -29,7 +30,7 @@ export function ChatScreen({ chat, state, activityStartedAt = null, dozing, fain
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (shouldSendOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) {
+    if (shouldSendOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode, touch })) {
       e.preventDefault();
       void send();
     }
@@ -77,7 +78,7 @@ export function ChatScreen({ chat, state, activityStartedAt = null, dozing, fain
           <textarea
             value={text}
             rows={2}
-            placeholder="発言を入力(Enter で送信、Shift+Enter で改行)"
+            placeholder={touch ? "発言を入力" : "発言を入力(Enter で送信、Shift+Enter で改行)"}
             onChange={(e) => { setText(e.target.value); chat.notifyTyping(e.target.value); }}
             onKeyDown={onKeyDown}
             aria-label="発言"

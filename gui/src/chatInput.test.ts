@@ -11,6 +11,11 @@ test("Enter で送る。Shift+Enter は改行。Enter 以外は送らない", ()
   assert.equal(shouldSendOnKey(key({ key: "Tab", keyCode: 9 })), false);
 });
 
+test("タッチ端末(スマホ)では、Enter で送らない(改行になる)", () => {
+  assert.equal(shouldSendOnKey(key({ touch: true })), false);
+  assert.equal(shouldSendOnKey(key({ touch: false })), true);
+});
+
 test("日本語入力の変換中の Enter では送らない(isComposing、または古い仕様の keyCode 229)", () => {
   assert.equal(shouldSendOnKey(key({ isComposing: true })), false);
   assert.equal(shouldSendOnKey(key({ keyCode: 229 })), false);

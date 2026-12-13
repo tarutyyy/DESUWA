@@ -37,11 +37,11 @@ function draw(item: ArtItem): ReactNode {
     stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinecap: item.cap as "round" | undefined, strokeLinejoin: item.join as "round" | undefined,
     opacity: item.opacity,
   };
-  const common = { key: item.name, "data-n": item.name, transform: t, ...paint };
-  if (item.d) return <path {...common} d={item.d} />;
-  if (item.ellipse) return <ellipse {...common} rx={item.ellipse[0]} ry={item.ellipse[1]} />;
+  const common = { "data-n": item.name, transform: t, ...paint }; // key は、展開(...)に混ぜず、各要素へ直接渡す(React の警告になる)
+  if (item.d) return <path key={item.name} {...common} d={item.d} />;
+  if (item.ellipse) return <ellipse key={item.name} {...common} rx={item.ellipse[0]} ry={item.ellipse[1]} />;
   const [w, h, r] = item.rect ?? [0, 0, 0];
-  return <rect {...common} x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />;
+  return <rect key={item.name} {...common} x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />;
 }
 // ×× の目(Hermes かモデルの調子が悪いとき)。characterArt.ts は自動生成で手で直せないので、ここで目の群れ(Eyes)へ足す。
 // 位置は、開いた目(LeftEye / RightEye)と同じ。喜びの弧と同じ太さ・色の、ばってん。

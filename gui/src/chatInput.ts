@@ -1,8 +1,14 @@
 // 入力欄の判定。画面から切り離した純粋な関数(試験しやすい)。
 
 // Enter で送るか。Shift+Enter は改行。日本語入力の変換中(isComposing、または古い仕様の keyCode 229)は、送らない。
-export function shouldSendOnKey(e: { key: string; shiftKey: boolean; isComposing: boolean; keyCode: number }): boolean {
-  return e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
+// タッチ操作の端末(スマホ)は、Shift キーが無く改行できなくなるので、Enter は常に改行にする(送るのは、送信ボタン)。
+export function shouldSendOnKey(e: { key: string; shiftKey: boolean; isComposing: boolean; keyCode: number; touch?: boolean }): boolean {
+  return e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.touch !== true;
+}
+
+// 主な操作が、指(タッチ)の端末か。画面が実行されているときだけ呼ぶ。
+export function isTouchDevice(): boolean {
+  try { return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches; } catch { return false; }
 }
 
 // Unicode の1文字ずつで数える(コアと同じ数え方。length は絵文字を2と数える)。
