@@ -13,6 +13,11 @@ export function isReadDebug(hash: string): boolean {
   return hash === "#read";
 }
 
+// 起動の計測の結果の画面(`/#perf`)を出すかどうかの判定。
+export function isPerfDebug(hash: string): boolean {
+  return hash === "#perf";
+}
+
 // 手動の切り替え画面が持つ状態(エンジンの状態と同じ形に、組み立てる)。
 import { ACTIVITIES, EXPRESSIONS } from "../../core/src/engine/types.ts";
 import type { Activity, EngineState, Expression, Mode } from "./types.ts";

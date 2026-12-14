@@ -5,6 +5,7 @@ import { isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { StateMessage } from "./labels.ts";
 import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleView.ts";
 import type { Pose } from "./pose.ts";
+import { mark } from "./perfRun.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
 import { Stage } from "./Stage.tsx";
 import { isThinking } from "./chatReducer.ts";
@@ -18,6 +19,8 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
   const [text, setText] = useState("");
   const [touch] = useState(isTouchDevice); // スマホでは Enter が改行(送るのは、右の送信ボタン)
   const input = useRef<HTMLTextAreaElement>(null);
+  // 計測(?perf): ホーム画面が組み上がった時点と、画面に描かれた時点(2 フレーム待つ)
+  useEffect(() => { mark("home-mounted"); const id = requestAnimationFrame(() => requestAnimationFrame(() => mark("home-painted"))); return () => cancelAnimationFrame(id); }, []);
   // 文字が増えたら、欄を縦に伸ばす(上限は CSS の max-height。超えたら、欄の中でスクロール)
   useLayoutEffect(() => {
     const el = input.current;
