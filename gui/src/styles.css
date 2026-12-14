@@ -75,16 +75,18 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 /* 部屋・お嬢様・吹き出しは、キーボードが出ても縮めない(--full-h は、キーボードが無いときの高さ)。底をそろえて、上へずらす。 */
 .home { background: #2a2d3f; --scene-h: 100dvh;  color: #fff; font-family: "Zen Maru Gothic", "Noto Sans JP", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 .room { position: absolute; left: 0; top: 0; width: 100%; height: var(--scene-h); }
-.pend { transform-origin: 50px 488px; animation: pend 2s ease-in-out infinite; }
-@keyframes pend { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
-.home-top { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* 古時計の振り子: つながっている間だけ揺れる(±3.5°、1 往復 4 秒)。それ以外は、真下で止める */
+.pend { transform-origin: 50px 346px; }
+.pend[data-swing="true"] { animation: pend 4s ease-in-out infinite; }
+@keyframes pend { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chip-link { background: rgba(18, 18, 28, .55); backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 12px; font-size: 0.8125rem; }
 .chip-link[data-dozing="true"] { color: #ffe7b0; }
 .home-stage { position: absolute; left: 0; right: 0; top: 0; height: var(--scene-h); }
 .home-touch { position: absolute; left: 50%; top: calc(100% - var(--scene-h) + var(--scene-h) * .82); width: 280px; height: 280px; transform: translate(-50%, -100%); border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .zzz { position: absolute; left: calc(50% + 40px); top: 50%; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, .85); animation: zzz 2.4s ease-in-out infinite; pointer-events: none; }
 @keyframes zzz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -22px); opacity: 0; } }
-.say { position: absolute; left: 28px; right: 28px; top: calc(100% - var(--scene-h) + var(--scene-h) * .27); background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 14px 18px; font-size: 0.9375rem; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.say { position: absolute; left: 28px; right: 28px; top: calc(100% - var(--scene-h) + var(--scene-h) * .12); background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 14px 18px; font-size: 0.9375rem; line-height: 1.6; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .say[data-visible="true"] { opacity: 1; transform: none; }
 .say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
 .say-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -110,7 +112,7 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .dots span:nth-child(2) { animation-delay: .2s; }
 .dots span:nth-child(3) { animation-delay: .4s; }
 @keyframes dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .pend, .zzz, .dots span, .say { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pend[data-swing="true"], .zzz, .dots span, .say { animation: none; transition: none; } }
 
 /* キーボードが出たときの動きは、iPhone に任せる(入力欄が隠れそうになると、iPhone がページごと押し上げる)。こちらでは動かさない。
    お嬢様は、押し上げられても上で見切れない高さに置く(iPhone 16 基準)。 */
