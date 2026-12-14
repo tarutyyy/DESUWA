@@ -16,6 +16,10 @@ main に push すると、CI が試験(核・画面・Lean の検証)を通し�
 ~/DESUWA/deploy/update.sh           # 更新する
 ```
 
+## 試験運用(staging)
+
+本番に入れる前の機能を、ミニ PC から実際に配信して試す環境。`staging` ブランチに push(マージ)すると、試験のあと自動で更新される。画面は `http://<ミニ PC の Tailscale 名>:8081/`。置き場は `~/DESUWA-staging`、箱の名前は `desuwa-staging-core-1` など。手で更新するなら `~/DESUWA-staging/deploy/update.sh`。作り方・注意は [docs/deploy-cd.md](deploy-cd.md#試験運用staging)。
+
 ## ログを見る(ミニ PC へ ssh して)
 
 ```bash

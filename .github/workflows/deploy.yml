@@ -1,4 +1,4 @@
-# main に push されたら、試験 → ミニ PC へ自動で更新(deploy/update.sh)。
+# main に push されたら本番、staging に push されたら試験運用の環境へ、試験のあと自動で更新(deploy/update.sh)。
 # 試験も更新も GitHub の機械で動かす。ミニ PC へは、その場だけ Tailscale につないで ssh する。
 # ミニ PC 側の鍵は「update.sh しか実行できない」ように制限する(docs/deploy-cd.md)。
 # このリポジトリは公開なので、self-hosted runner は使わない(他人の PR で、ミニ PC のコマンドが動く道を作らないため)。
@@ -6,7 +6,7 @@ name: deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   # PR では、試験と Lean の検証だけ動く(deploy は main のときだけ。秘密情報は PR に触らせない)
   pull_request:
   workflow_dispatch:
@@ -78,5 +78,34 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           # ミニ PC 側が「この鍵では update.sh だけ」と決めているので、コマンドは渡さない。
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 "$DEPLOY_USER@$DEPLOY_HOST"
+
+  deploy-staging:
+    needs: [test, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # staging への push と手動実行だけ(念のため)。本番の鍵は使わない。
+    if: github.ref == 'refs/heads/staging'
+    steps:
+      - name: Tailscale につなぐ(この実行のあいだだけの、使い捨ての端末)
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: ミニ PC の試験運用(staging)を更新する
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY_STAGING }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # ミニ PC 側が「この鍵では staging の update.sh だけ」と決めているので、コマンドは渡さない。
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=20 "$DEPLOY_USER@$DEPLOY_HOST"
