@@ -23,7 +23,8 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
     const el = input.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    // scrollHeight には枠線が入らない(box-sizing: border-box なので、そのままだと 2px 足りず、1行でもスクロールバーが出る)
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
   }, [text]);
   const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
   const [visible, setVisible] = useState(false);

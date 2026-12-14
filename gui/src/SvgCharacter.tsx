@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { ART } from "./characterArt.ts";
+import { HEADWEAR } from "./headwearArt.ts";
 import type { ArtItem, ArtNode } from "./characterArt.ts";
 import { ReadingSet } from "./ReadingSet.tsx";
 import { BOOK_OPEN, bookMarkup, bookOrigin, DEFAULT_SHAPE } from "./readingBook.ts";
@@ -55,7 +56,16 @@ function withFaintEyes(n: ArtItem): ArtItem {
   };
   return { ...n, children: [...n.children, mk("Left"), mk("Right")] };
 }
-const TREE = draw(withFaintEyes(ART));
+// カチューシャとリボン(headwearArt.ts は character/scripts/headwear.py の生成物)。体の動きに付いていく(FloatingBody の子)。
+// カチューシャは髪(FrontHair)の後ろ、リボンは髪の手前。
+function withHeadwear(n: ArtItem): ArtItem {
+  if (n.t !== "node") return n;
+  if (n.name !== "FloatingBody") return { ...n, children: n.children.map(withHeadwear) };
+  const [hair, ...rest] = n.children;
+  if (!hair) return n;
+  return { ...n, children: [HEADWEAR.RibbonLeft, HEADWEAR.RibbonRight, hair, HEADWEAR.Headband, ...rest] };
+}
+const TREE = draw(withHeadwear(withFaintEyes(ART)));
 
 const bookKey = new WeakMap<Element, string>(); // 本の絵を、開き・めくりが変わったときだけ入れ替える
 
