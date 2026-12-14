@@ -39,7 +39,7 @@ services:
     build:
       context: ./gui
       dockerfile: Dockerfile.dev
-    command: ["sh", "-c", "npm install --no-audit --no-fund && exec npx vite"]
+    command: ["sh", "-c", "pnpm install && exec pnpm exec vite"]
     environment:
       CORE_URL: http://core:8080
     volumes:

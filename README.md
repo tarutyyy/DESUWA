@@ -89,11 +89,11 @@ docker compose up --build
 ### 試験
 
 ```bash
-cd core && npm test                               # コア・エンジン
-cd gui && npm test                          # 画面
+cd core && pnpm test                             # コア・エンジン
+cd gui && pnpm test                              # 画面
 ```
 
-画面の確認用ページ(開発中は `/#stage`。状態と絵を手で動かして見られる)や、文字だけで会話できる確認用の道具(`core/dev/chat.ts`)や、受け入れの場面を通しで確かめる `npm run e2e` もありますわ。
+画面の確認用ページ(開発中は `/#stage`。状態と絵を手で動かして見られる)や、文字だけで会話できる確認用の道具(`core/dev/chat.ts`)や、受け入れの場面を通しで確かめる `pnpm run e2e` もありますわ。
 
 ## 本番(ミニ PC)
 
