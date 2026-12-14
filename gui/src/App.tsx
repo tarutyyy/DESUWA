@@ -8,7 +8,9 @@ import { Home } from "./Home.tsx";
 import { ViewportDebug } from "./ViewportDebug.tsx";
 // import { clampFeet } from "./limits.ts";
 import { StageDebug } from "./StageDebug.tsx";
-import { isReadDebug, isStageDebug, isTeaDebug } from "./stageDebug.ts";
+import { isPerfDebug, isReadDebug, isStageDebug, isTeaDebug } from "./stageDebug.ts";
+import { PerfDebug } from "./PerfDebug.tsx";
+import { perfOn } from "./perfRun.ts";
 import { ReadDebug } from "./ReadDebug.tsx";
 import { TeaDebug } from "./TeaDebug.tsx";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
@@ -31,7 +33,13 @@ export function App() {
   if (isStageDebug(hash)) return <StageDebug />; // 開発用: /#stage
   if (isTeaDebug(hash)) return <TeaDebug />; // 開発用: /#tea(お茶を飲む動きの確認)
   if (isReadDebug(hash)) return <ReadDebug />; // 開発用: /#read(読書の動きの確認)
-  return <Main />;
+  if (isPerfDebug(hash)) return <PerfDebug />; // 開発用: /#perf(起動の計測の結果)
+  return (
+    <>
+      <Main />
+      {perfOn() && <a href="#perf" style={{ position: "fixed", zIndex: 10000, right: 8, top: "calc(env(safe-area-inset-top, 0px) + 8px)", padding: "6px 10px", borderRadius: 14, background: "rgba(0,0,0,.45)", color: "#fff", font: "600 11px system-ui, sans-serif", textDecoration: "none" }}>計測</a>}
+    </>
+  );
 }
 
 function Main() {

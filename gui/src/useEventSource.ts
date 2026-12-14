@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { retryWait } from "./retry.ts";
+import { mark } from "./perfRun.ts";
 
 export type LinkStatus = "connecting" | "open" | "closed"; // 接続中 / つながっている / 切断中(つなぎ直している)
 
@@ -23,7 +24,7 @@ export function useEventSource<T>(url: string, eventName: string, parse: (data: 
     const connect = () => {
       const source = new EventSource(url);
       es = source;
-      source.onopen = () => { failures = 0; setStatus("open"); };
+      source.onopen = () => { mark(`sse-open ${url}`); failures = 0; setStatus("open"); };
       source.onerror = () => {
         setStatus("closed");
         if (source.readyState !== EventSource.CLOSED) return; // ブラウザが自分でつなぎ直す
@@ -35,6 +36,7 @@ export function useEventSource<T>(url: string, eventName: string, parse: (data: 
         const v = parseRef.current((e as MessageEvent<string>).data);
         if (v === null) console.warn(`${url}: 読めないデータを無視しました`);
         else {
+          mark(`sse-first-data ${url}`);
           setData(v);
           onMessageRef.current?.(v); // 1件ずつ、取りこぼさずに渡す(state は、まとめて更新されることがあるため)
         }
