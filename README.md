@@ -14,7 +14,7 @@ AI エージェントの「頭脳」に、**屋敷で暮らす「お嬢様」の
 - プロジェクト名は **DESUWA**、アプリの中のキャラクターは **OJOUSAMA(お嬢様)** ですわ。
 - 現状は **MVP の仕上げの段階**ですわ。キャラクターは **SVG の絵**で、体の動きと表情をコードで動かしています(Rive は使いません: [docs/pose-layer.md](docs/pose-layer.md))。見た目の整えは、これからですの。
 
-<p align="center"><img src="docs/images/ojousama-idle.gif" width="360" alt="お茶、読書、うたたね、喜び、困り、虫めがねで調べる、と順に動くお嬢様"><br><sub>わたくしはこんな風に振舞えますの</sub></p>
+<p align="center"><img src="docs/images/ojousama-idle.svg" width="420" alt="お茶、読書、うたたね、喜び、困り、虫めがねで調べる、と順に動くお嬢様"><br><sub>わたくしはこんな風に振舞えますの</sub></p>
 
 ## できること(現時点)
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# お嬢様の絵(character/output/character.svg)から、サイトのアイコンと README の絵を作る。
+# お嬢様の絵(character/output/character.svg)から、サイトのアイコンを作る。
 # 要るもの: rsvg-convert, ImageMagick(magick)。絵を描き直したら、これを実行して、できたファイルをコミットする。
 #   gui/public/favicon.svg, favicon-32.png   ブラウザのタブ用(背景なし)
 #   gui/public/apple-touch-icon.png (180), icon-512.png   ホーム画面用(紺色の背景つき。manifest.webmanifest と同じ色)
-#   docs/images/ojousama.png   README 用(背景なし)
+# README の絵(docs/images/ojousama.png と ojousama-idle.svg)は、ここでは作らない: character/scripts/export_animated_svg.mjs
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SRC=character/output/character.svg
@@ -30,6 +30,4 @@ icon() { # <一辺> <出力>  背景の上に、一辺の 76% の大きさで置
 icon 180 gui/public/apple-touch-icon.png
 icon 512 gui/public/icon-512.png
 
-mkdir -p docs/images
-rsvg-convert -w 640 -h 640 "$TMP/face.svg" -o docs/images/ojousama.png
 echo "できました"
