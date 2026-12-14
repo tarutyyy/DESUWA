@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ミニ PC を、GitHub の最新(main)に更新する。ミニ PC の ~/DESUWA で実行する(手元からは、ssh 越しに 1 行で)。
+# ミニ PC を、GitHub の最新に更新する。置き場(チェックアウト)のブランチと同じ名前を追う。
+#   本番: ~/DESUWA(main)    試験運用: ~/DESUWA-staging(staging)
 #   ./deploy/update.sh           最新を取り込み、変わった部分だけ、箱を作り直して、元気になるまで待つ
 #   ./deploy/update.sh --check   何が変わり、何をするかだけを見せる(何も変えない)
 #   手元から: ssh <ユーザー>@<ミニ PC のアドレス> '~/DESUWA/deploy/update.sh'
@@ -9,7 +10,7 @@
 #   compose.yaml                    → docker compose up -d(定義が変わった箱が、作り直される)
 #   deploy/hermes/                  → Hermes の箱を作り直す(設定は、起動のたびに箱へコピーされるため)
 #   docs/ など                      → 何もしない
-# 守ること: main 以外・作業ツリーに変更あり・手元が GitHub より進んでいる(分かれている)ときは、何も変えずに止まる。
+# 守ること: main と staging 以外のブランチ・作業ツリーに変更あり・手元が GitHub より進んでいる(分かれている)ときは、何も変えずに止まる。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,19 +24,23 @@ check_only=0
 case "${1:-}" in
   "") ;;
   --check) check_only=1 ;;
-  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
   *) echo "使い方: deploy/update.sh [--check]" >&2; exit 2 ;;
 esac
 
-[ "$(git branch --show-current)" = "main" ] || die "main ブランチではありません($(git branch --show-current))"
+branch=$(git branch --show-current)
+case "$branch" in
+  main|staging) ;;
+  *) die "main か staging ブランチではありません($branch)" ;;
+esac
 # 追跡しているファイルに変更があれば、止まる(取り込みに混ざらないように)。追跡外のファイルは、見ない。
 if ! git diff --quiet || ! git diff --cached --quiet; then
   die "作業ツリーに、コミットしていない変更があります(git status で確認してください)"
 fi
 
 old=$(git rev-parse HEAD)
-git fetch --quiet origin main
-new=$(git rev-parse origin/main)
+git fetch --quiet origin "$branch"
+new=$(git rev-parse "origin/$branch")
 
 if [ "$old" = "$new" ]; then
   echo "更新はありません(いま $(git rev-parse --short HEAD): $(git log -1 --format=%s))。"

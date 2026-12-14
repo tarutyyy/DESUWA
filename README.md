@@ -141,7 +141,7 @@ compose.yaml / compose.dev.yaml   本番と開発の構成
 
 ## 開発の流れ
 
-main に push すると、GitHub Actions が試験(コア・画面・Lean の検証)を通し、通ればミニ PC が自動で更新されますわ([docs/deploy-cd.md](docs/deploy-cd.md))。PR でも試験は動きますが、ミニ PC は main のときだけ更新されます。
+main に push すると、GitHub Actions が試験(コア・画面・Lean の検証)を通し、通ればミニ PC が自動で更新されますわ([docs/deploy-cd.md](docs/deploy-cd.md))。`staging` ブランチに push すると、同じ試験のあと、ミニ PC の試験運用の環境(別の箱・別のポート)だけが更新されます。PR でも試験は動きますが、ミニ PC は main と staging のときだけ更新されます。
 
 ## 今は対象外のこと
 

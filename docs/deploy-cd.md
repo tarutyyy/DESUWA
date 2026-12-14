@@ -1,6 +1,7 @@
-# 自動デプロイ(main に push → ミニ PC を更新)
+# 自動デプロイ(main に push → 本番、staging に push → 試験運用)
 
-`.github/workflows/deploy.yml` が、main への push で動きます。
+`.github/workflows/deploy.yml` が、main と staging への push で動きます。
+staging の置き場の作り方は、[末尾の「試験運用(staging)」](#試験運用staging)。以下は、main(本番)の説明です。
 
 1. `test`(GitHub の機械): コア・画面の試験と型の検査
    `verify`(同じく GitHub の機械): Lean の証明(`verify/`)と、実装との照らし合わせの試験(`core/test/conformance.test.ts`)
@@ -73,3 +74,58 @@ Actions タブ → deploy →「Run workflow」。`test` と `deploy` が緑に�
 - `Permission denied (publickey)`: `authorized_keys` の行か、`DEPLOY_SSH_KEY` の貼り間違い(最終行の改行まで含めて貼る)。
 - Tailscale でつながらない: ACL の `tag:ci` → ミニ PC:22 の許可を確認。
 - 「作業ツリーに変更あり」で止まる: ミニ PC の `~/DESUWA` に未コミットの変更がある。自動更新の間は、手で触らない。
+
+## 試験運用(staging)
+同じミニ PC で、本番と**別の箱・別の記憶・別のポート**を動かす。新しい機能を、本番に入れる前に、実際の配信で試すための環境。
+
+流れ: 機能のブランチ → `staging` へ PR(マージ)→ 自動で試験運用が更新 → 画面で確かめる → よければ `staging` から `main` へ PR。
+
+| | 本番 | 試験運用 |
+|---|---|---|
+| ブランチ | `main` | `staging` |
+| ミニ PC の置き場 | `~/DESUWA` | `~/DESUWA-staging` |
+| compose の名前 | `desuwa` | `desuwa-staging`(`.env` の `COMPOSE_PROJECT_NAME`) |
+| ホストのポート | 8080 | 8081(`.env` の `CORE_HOST_PORT`) |
+| 画面 | `http://<ミニ PC の Tailscale 名>/` | `http://<ミニ PC の Tailscale 名>:8081/` |
+| ssh の鍵 | `DEPLOY_SSH_KEY` | `DEPLOY_SSH_KEY_STAGING` |
+| 秘密(`.env`) | 本番用 | **別の値**を作る |
+
+`update.sh` は、置き場のブランチと同じ名前(main か staging)を追う。それ以外のブランチでは止まる。
+
+### 最初に1回だけ必要な設定
+1. **ブランチを作る**(手元で。main と同じ位置から)
+   ```bash
+   git push origin origin/main:refs/heads/staging
+   ```
+   GitHub の Settings → Branches で、`staging` を保護してもよい(任意。force push の禁止など)。
+2. **ミニ PC に置き場を作る**
+   ```bash
+   git clone -b staging git@github.com:tarutyyy/DESUWA.git ~/DESUWA-staging
+   cd ~/DESUWA-staging
+   cp .env.example .env && chmod 600 .env
+   ```
+   `.env` に、次を書く(秘密は `openssl rand -hex 32` で、本番とは別に作る)。
+   ```
+   API_SERVER_KEY=...
+   HOOK_SECRET=...
+   COMPOSE_PROJECT_NAME=desuwa-staging
+   CORE_HOST_PORT=8081
+   ```
+   初回の起動: `docker compose up -d --build`。元気になったら `./deploy/setup-cron.sh`(朝の一言を試験運用でも試したいとき)。
+3. **Tailscale で出す**(`funnel` は使わない)
+   ```bash
+   sudo tailscale serve --bg --http=8081 http://127.0.0.1:8081
+   ```
+   画面が出ない・書き方が通らないときは `tailscale serve --help` で、いまの版の書き方を確かめる。ACL は、自分の端末から 8081 に届けばよい。CI 用の `tag:ci` は ssh(22)だけでよい(変更なし)。
+4. **更新専用の鍵をもう1本作る**(本番とは別の鍵。手順は上の 1・2 と同じ。置き場が違うだけ)
+   ```
+   command="/home/serveradmin/DESUWA-staging/deploy/update.sh",restrict ssh-ed25519 AAAA... gh-actions-deploy-staging
+   ```
+   GitHub の Secrets に `DEPLOY_SSH_KEY_STAGING`(秘密鍵の全文)を足す。Variables や Tailscale の Secrets は、本番と同じものを使う。
+5. **試す**: Actions → deploy → ブランチに `staging` を選んで「Run workflow」。`test`・`verify`・`deploy-staging` が緑になり、`curl http://<ミニ PC の Tailscale 名>:8081/health` が `{"status":"ok"}` なら完了。
+
+### 気をつけること
+- 本番と試験運用は、**同じ Hermes の契約(LLM の枠)を使う**。試験運用で長く会話すると、本番の使用量にも響く。
+- 試験運用の記憶・会話は、本番とは別。本番へは引き継がれない(消してよい: `cd ~/DESUWA-staging && docker compose down -v`)。
+- 本番と試験運用が同時に動くぶん、メモリを使う(Hermes は待機で約 350MB、コアは約 40MB)。足りなければ、使わないときに `docker compose stop`。
+- `staging` が `main` より進んでいる間に、`main` へ直接入れた変更は、`staging` へ取り込む(`git merge origin/main`)。取り込まないと、`staging` から `main` への PR が競合する。
