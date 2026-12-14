@@ -7,7 +7,7 @@ import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleVi
 import type { Pose } from "./pose.ts";
 import { mark } from "./perfRun.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
-import { Room } from "./Room.tsx";
+import { floorColor, Room } from "./Room.tsx";
 import { Stage } from "./Stage.tsx";
 import { isThinking } from "./chatReducer.ts";
 import { HOME_PLACEMENT } from "./stage.ts";
@@ -17,6 +17,16 @@ import type { ChatApi } from "./useChat.ts";
 // ホーム画面。キャラクターが大きくいて、タップや短い入力で、軽く話せる。放っておいても、振る舞いを眺められる。
 // 上下の「使えない余白」(切り欠き・ホームバー)には、何も置かない(env(safe-area-inset-*) の内側に置く)。
 export function Home({ chat, state, activityStartedAt = null, dozing, faint, linkText, linked, date, onChat, feetPx = null }: { chat: ChatApi; state: StateMessage | null; activityStartedAt?: number | null; dozing: boolean; faint: boolean; linkText: string; linked: boolean; date: Date; onChat: () => void; feetPx?: number | null }) {
+  // 部屋が届かない下の余白(ホームバーの安全領域)を、床の色で塗る。ページの奥(html)と、アドレスバーの色(theme-color)も同じ色にする
+  const floor = floorColor(date);
+  useEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const before = meta?.getAttribute("content") ?? null;
+    root.style.setProperty("--room-floor", floor);
+    meta?.setAttribute("content", floor);
+    return () => { root.style.removeProperty("--room-floor"); if (before !== null) meta?.setAttribute("content", before); };
+  }, [floor]);
   const [text, setText] = useState("");
   const [touch] = useState(isTouchDevice); // スマホでは Enter が改行(送るのは、右の送信ボタン)
   const input = useRef<HTMLTextAreaElement>(null);

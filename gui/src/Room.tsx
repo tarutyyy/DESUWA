@@ -36,6 +36,9 @@ const PALETTE: Record<TimeOfDay, Palette> = {
   },
 };
 
+// 床の色。画面の下の余白(ホームバーの安全領域など、部屋が届かない所)を、この色で塗る(Home.tsx)。
+export const floorColor = (date: Date): string => PALETTE[timeOfDay(date)].floor;
+
 const BAYS = [50, 146, 242]; // 窓 3 つの左端(幅 101)
 const SUN = { evening: { cy: 306, fill: "#ffdc8f" }, day: { cy: 180, fill: "#fff3c4" } } as const;
 const MOON = { fill: "#f4eaca", star: "#e9e6f5" };
@@ -64,7 +67,7 @@ export function Room({ date, swinging = false }: { date: Date; swinging?: boolea
   const clipId = `bays-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const sun = tod === "night" ? null : SUN[tod];
   return (
-    <svg className="room" viewBox="0 0 393 852" preserveAspectRatio="xMidYMax slice" aria-hidden="true" data-time={tod}>
+    <svg className="room" viewBox="0 0 393 852" preserveAspectRatio="xMidYMin slice" aria-hidden="true" data-time={tod}>
       <rect width="393" height="852" fill={p.wall} />
       <rect y="556" width="393" height="296" fill={p.floor} />
       {/* 窓(丸いアーチ) 3 つ。枠 */}
