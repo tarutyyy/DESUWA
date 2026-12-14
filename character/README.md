@@ -37,3 +37,9 @@
 絵を作り直すときは `sh scripts/build.sh`(作成・採点・テスト・GUI へのコピーまで。採点が通らないと止まる)。
 ドリルは巻きごと(Coil01 > Coil02 > Coil03、入れ子)に分かれていて、根もと側が揺れると先がついてくる。区切りは模様を横切らない高さ(`COIL_Y`)。
 GUI 側の変換は `gui/src/RiveCharacter.tsx`。`gui/public/character.riv` は `output/character.riv` のコピー(作り直したら、コピーし直す)。
+
+## README の絵(docs/images/)
+`ojousama.svg`(静止)、`ojousama.png`(2048px・背景透明)、`ojousama-idle.svg`(動く絵)は、`node character/scripts/export_animated_svg.mjs` が作る。
+`gui/src/pose.ts` の姿勢エンジンを台本どおり動かし、各部品の動きを CSS の `@keyframes` にして 1 枚の SVG に入れる(背景は透明、拡大しても粗くならない、JavaScript なし)。画面が描く SVG の構造は `output/character-full.svg`(ブラウザで `svg.character` を書き出したもの。絵を変えたら取り直す)。
+    node character/scripts/export_animated_svg.mjs docs/images/ojousama-idle.svg "56 56 906 906"
+    node character/scripts/export_animated_svg.mjs docs/images/ojousama.svg "56 56 906 906" --static=0.5 && rsvg-convert -w 2048 docs/images/ojousama.svg -o docs/images/ojousama.png
