@@ -1,5 +1,5 @@
 // 開発用: コアの /state/stream につなぎ、状態が変わるたびに1行出す。
-// 使い方(core/ で): npm run watch [-- --raw]      宛先: 環境変数 CORE_URL(初期値 http://localhost:8080)
+// 使い方(core/ で): pnpm run watch [-- --raw]      宛先: 環境変数 CORE_URL(初期値 http://localhost:8080)
 import { createSseParser } from "../src/sse-parse.ts";
 
 const MODE: Record<string, string> = { idle: "待機", listen: "傾聴", talk: "お話", work: "作業" };

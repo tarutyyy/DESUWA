@@ -24,15 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # pnpm は corepack で入れる(版は package.json の packageManager が決める)。setup-node の cache: pnpm より前に要る
+      - run: corepack enable
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: gui/package-lock.json
+          cache: pnpm
+          cache-dependency-path: gui/pnpm-lock.yaml
       - name: コア・エンジンの試験
-        run: cd core && npm test
+        run: cd core && pnpm test
       - name: 画面の試験と型の検査
-        run: cd gui && npm ci --no-audit --no-fund && npm test && npm run typecheck
+        run: cd gui && pnpm install --frozen-lockfile && pnpm test && pnpm run typecheck
 
   # Lean の証明と、実装との照らし合わせ(verify/README.md)。証明が崩れる・モデルと実装がずれると、更新しない。
   verify:
