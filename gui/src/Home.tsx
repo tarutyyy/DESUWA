@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Send } from "lucide-react";
+import { MessageCircle, Send } from "lucide-react";
 import { isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { StateMessage } from "./labels.ts";
 import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleView.ts";
@@ -119,7 +119,10 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
             onChange={(e) => { setText(e.target.value); chat.notifyTyping(e.target.value); }}
             onKeyDown={onKeyDown}
           />
-          <button type="submit" className="send" disabled={text.trim() === ""} aria-label="送る"><Send size={20} aria-hidden="true" /></button>
+          {/* 何も入力していないときは、チャット画面へ移る吹き出し。入力が始まったら、送る紙飛行機 */}
+          {text.trim() === ""
+            ? <button key="chat" type="button" className="send" onClick={onChat} aria-label="チャット画面へ"><MessageCircle size={20} aria-hidden="true" /></button>
+            : <button key="send" type="submit" className="send" aria-label="送る"><Send size={20} aria-hidden="true" /></button>}
         </form>
       </div>
     </section>

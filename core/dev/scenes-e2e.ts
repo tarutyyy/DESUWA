@@ -1,7 +1,7 @@
 // 開発用: 受け入れの場面 2・3・4・6・7 を、動いているスタック(本物の Hermes + 偽のモデル + コア)で通しで確かめる(3-12)。
 // 画面が見るのと同じもの(/state/stream の状態、/chat/stream の言葉)を記録して、場面ごとに ○/× を出す。
 // 前提: docker compose up -d で、コア・Hermes・偽のモデル(fake-llm)が動いている。
-// 使い方(リポジトリの直下か core/ で): node core/dev/scenes-e2e.ts [--quick]   (npm run e2e)
+// 使い方(リポジトリの直下か core/ で): node core/dev/scenes-e2e.ts [--quick]   (pnpm run e2e)
 //   --quick  場面7の「何も言わずに離れて、約60秒後に待機へ戻る」の確認(60秒あまり待つ)を省く
 //   環境変数 CORE_URL  コアの宛先(既定 http://127.0.0.1:8080)
 // 終了の番号: 0=全部通った 1=通らない場面があった 2=コアに届かない
