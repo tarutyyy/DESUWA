@@ -116,7 +116,17 @@ Actions タブ → deploy →「Run workflow」。`test` と `deploy` が緑に�
    ```bash
    sudo tailscale serve --bg --http=8081 http://127.0.0.1:8081
    ```
-   画面が出ない・書き方が通らないときは `tailscale serve --help` で、いまの版の書き方を確かめる。ACL は、自分の端末から 8081 に届けばよい。CI 用の `tag:ci` は ssh(22)だけでよい(変更なし)。
+   画面が出ない・書き方が通らないときは `tailscale serve --help` で、いまの版の書き方を確かめる。
+   さらに、ミニ PC の `ufw` を使っているなら、8081 を許可する(本番の 80 と同じ書き方)。
+   ```bash
+   sudo ufw allow in on tailscale0 to any port 8081 proto tcp
+   ```
+   **Tailscale の ACL でも、8081 を許可する**(これを忘れると、箱も `tailscale serve` も正常なのに、画面の側が時間切れになる)。管理画面の Access controls で、自分の端末(本番の 80 を許可している `grants` の項)の `ip` に足す。
+   ```json
+   "ip": ["tcp:80", "tcp:8081"]
+   ```
+   `tests` にも、自分の端末は `:8081` を `accept`、`tag:ci` は `:8081` を `deny` に足すと、保存のたびに確かめられる。CI 用の `tag:ci` は ssh(22)だけでよい(変更なし)。
+   確認: 自分の端末から `curl -m 5 http://<ミニ PC の Tailscale 名>:8081/health` が `{"status":"ok"}` を返す。
 4. **更新専用の鍵をもう1本作る**(本番とは別の鍵。手順は上の 1・2 と同じ。置き場が違うだけ)
    ```
    command="/home/serveradmin/DESUWA-staging/deploy/update.sh",restrict ssh-ed25519 AAAA... gh-actions-deploy-staging
