@@ -1,5 +1,5 @@
 # ビルドの範囲(context)は、リポジトリの根(compose.yaml の core.build を参照)。
-# 段: gui-build(画面をビルド)→ core-only(コアだけ。開発用)→ app(コア+ビルドした画面。本番。最後の段)
+# 段: gui-build(画面をビルド)→ core-only(コアだけ。開発用)→ app(コア+ビルドした画面。本番。**最後の段に置くこと**。compose の core は target を指定せず、最後の段をビルドする。tts は、その手前に置く)
 
 # --- 画面のビルド。pnpm と node_modules は、この段だけにあり、本番の箱には入らない ---
 FROM node:24-slim AS gui-build
@@ -24,10 +24,6 @@ COPY core/config ./config
 USER node
 CMD ["node", "src/main.ts"]
 
-# --- 本番: コア + ビルドした画面(GUI_DIR の既定は /app/gui-dist) ---
-FROM core-only AS app
-COPY --from=gui-build /work/gui/dist /app/gui-dist
-
 # --- 声の箱: irodori-cpu(Irodori-TTS を CPU だけで動かす単体バイナリ)+ 入口(tts-server.ts) ---
 # 版とチェックサムで固定する(更新するときは、両方を書き換える。SHA256SUMS は、同じ配布元のリリースにある)。
 # x86-64 / glibc 2.34 以上のみ。node:24-slim は glibc 2.36。AVX-512 の無い CPU でも動くが、数倍遅い。
@@ -46,3 +42,7 @@ COPY core/src/tts-server.ts core/src/tts-worker.ts core/src/http-util.ts ./src/
 ENV HOME=/home/node
 USER node
 CMD ["node", "src/tts-server.ts"]
+
+# --- 本番: コア + ビルドした画面(GUI_DIR の既定は /app/gui-dist) ---
+FROM core-only AS app
+COPY --from=gui-build /work/gui/dist /app/gui-dist
