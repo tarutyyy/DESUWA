@@ -8,7 +8,7 @@ import { useBubbleStack } from "./useBubbleStack.ts";
 import { SayStack } from "./SayStack.tsx";
 import type { Pose } from "./pose.ts";
 import { mark } from "./perfRun.ts";
-import { useSpeech } from "./useSpeech.ts";
+import { useVoice } from "./useVoice.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
 import { floorColor, Room } from "./Room.tsx";
 import { Stage } from "./Stage.tsx";
@@ -66,16 +66,16 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
 
   // お嬢様の返事は、1〜2 文ずつの吹き出しに分けて、時間をおいて、下から積み上げる(出す順番・時間は useBubbleStack、見た目は SayStack)
   const latest = latestReply(chat.bubbles);
-  const say = useBubbleStack(latest, murmur);
-  const speech = useSpeech(latest);
+  const voice = useVoice();
+  const say = useBubbleStack(latest, murmur, voice);
   function tap() {
-    speech.unlock();
+    voice.unlock();
     say.tap();
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    speech.unlock(); // 返事を声にするため、この操作の中で、音の許しをもらっておく
+    voice.unlock(); // 返事を声にするため、この操作の中で、音の許しをもらっておく
     const sent = text;
     setText("");
     if (!(await chat.send(sent))) setText((cur) => (cur === "" ? sent : cur));
