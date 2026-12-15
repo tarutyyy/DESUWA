@@ -12,3 +12,4 @@
 | idle-props-later.md | おやつ・窓の外の小物の絵(MVP から外して後回し) |
 | post-mvp.md | MVP に含めないこと(web 検索・24時間試験・使用量確認・ログ閲覧の道具) |
 | after-mvp-handover.md | MVP のあとの引き継ぎ項目(次の候補) |
+| voice-tts.md | 返事の声(irodori-cpu)。実装済みだが、AVX-512 の無い環境では遅く、既定で無効。実測と再開の候補 |
