@@ -9,6 +9,7 @@ const app = createApp({
   hermes: { baseUrl: config.hermesUrl, apiKey: config.hermesApiKey },
   hermesHealth: {}, // Hermes の /health を 5 秒ごとに見る(居眠りの条件)
   cron: config.cronOutputDir ? { dir: config.cronOutputDir } : undefined,
+  tts: config.ttsUrl ? { baseUrl: config.ttsUrl, instructions: config.ttsInstructions } : undefined,
   guiDir: resolve(config.guiDir),
   maxChatChars: config.maxChatChars,
   replyTimeoutMs: config.replyTimeoutMs,

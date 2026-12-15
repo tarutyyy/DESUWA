@@ -25,6 +25,7 @@ import { createHermesHealthPoller } from "./hermes-health.ts";
 import { createLinkHealth } from "./link-health.ts";
 import { createStateStream } from "./state-stream.ts";
 import { createStaticFiles } from "./static-files.ts";
+import { createTts, MAX_TTS_BODY_BYTES } from "./tts.ts";
 
 export type AppDeps = {
   hookSecret: string;
@@ -43,6 +44,7 @@ export type AppDeps = {
   cron?: { dir: string; intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の cron の結果(朝の一言など)を、お嬢様の発言として画面へ流す。省略すると見ない
   guiDir?: string; // 画面(ビルドした静的ファイル)のフォルダ。省略すると、画面は配らない(404)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
+  tts?: { baseUrl: string; instructions?: string; fetch?: typeof fetch; timeoutMs?: number }; // 指定すると、/tts で声を合成する(irodori-cpu)。省略すると /tts は無い(404)
 };
 
 type Channel = ReturnType<typeof createStateStream>;
@@ -150,6 +152,7 @@ export function createApp(deps: AppDeps) {
     } });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
+  const tts = deps.tts ? createTts({ ...deps.tts, log }) : null;
   const staticFiles = deps.guiDir ? createStaticFiles({ dir: deps.guiDir }) : null;
 
   const server: Server = createServer(async (req, res) => {
@@ -191,6 +194,22 @@ export function createApp(deps: AppDeps) {
       }
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(chat.limits()));
+      return;
+    }
+    if (req.url === "/tts" && tts) {
+      const guard = req.method === "POST" ? postGuard(req.headers) : null;
+      if (guard !== null) {
+        res.writeHead(guard, { connection: "close" }).end();
+        req.destroy();
+        return;
+      }
+      const body = await readBody(req, MAX_TTS_BODY_BYTES);
+      const r = await tts.handle({ method: req.method, body });
+      if (r.status === 200) {
+        res.writeHead(200, { "content-type": r.contentType, "content-length": r.audio.length, "cache-control": "no-store" }).end(r.audio);
+      } else {
+        replyStatus(req, res, r.status);
+      }
       return;
     }
     if (req.url === "/chat" || req.url === "/events") {

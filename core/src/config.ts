@@ -16,6 +16,9 @@ export const config = {
   replyTimeoutMs: process.env.REPLY_TIMEOUT_MS ? Number(process.env.REPLY_TIMEOUT_MS) : undefined,
   // Hermes の cron の出力フォルダ(読み取り専用で見せたもの)。無ければ、cron の結果は流さない。
   cronOutputDir: process.env.CRON_OUTPUT_DIR,
+  // 声の合成(irodori-cpu)の宛先。無ければ、声は出さない。
+  ttsUrl: process.env.TTS_URL,
+  ttsInstructions: process.env.TTS_INSTRUCTIONS,
   // 画面(ビルドした静的ファイル)のフォルダ。無ければ、画面は配らず、窓口だけで動く。
   guiDir: process.env.GUI_DIR ?? "gui-dist",
 };

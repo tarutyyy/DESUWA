@@ -64,6 +64,8 @@ services:
       HERMES_API_KEY: ${API_SERVER_KEY:?}
       HOOK_SECRET: ${HOOK_SECRET:?}
       CRON_OUTPUT_DIR: /hermes-cron-output   # 朝の一言など、cron の結果を、お嬢様の発言として画面へ流す
+      TTS_URL: http://tts:8088   # お嬢様の返事を声にする(下の tts)。声が出せなくても、画面は動く
+      TTS_INSTRUCTIONS: ${TTS_INSTRUCTIONS:-明るく弾むような、少しおてんばな女の子の話し方。語尾を元気よく言う}
     # Hermes の cron の出力だけを、読み取り専用で見せる(鍵などの入った他の場所は見せない)。
     volumes:
       - type: volume
@@ -84,5 +86,32 @@ services:
       timeout: 3s
       retries: 10
 
+  # 声の合成(irodori-cpu。Irodori-TTS v5 を CPU だけで動かす)。コアの箱からだけ見える(ホストへは公開しない)。
+  # モデル(約 1.7GB)は、初回の起動で取得する。x86-64 のみ。AVX-512 の無い CPU でも動くが、数倍遅い。
+  # メモリの上限は仮(int8 で約 1.4GiB の見込み。実測して決める)。
+  tts:
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+      target: tts
+    restart: unless-stopped
+    mem_limit: 3g
+    environment:
+      PORT: "8088"
+      TTS_MODEL: irodori-tts-v5-mf   # 速い版(4 ステップ)。声の特徴の文章(voice_caption)は使えない
+      TTS_PRECISION: int8
+      TTS_SEED: ${TTS_SEED:-3}   # 声の種。固定すると、毎回同じ声になる(空にすると、毎回ちがう)
+      TTS_SPEED: ${TTS_SPEED:-1.5}   # 話す速さ(1 が標準)
+      TTS_THREADS: ${TTS_THREADS:-4}   # 共用機なので、使う CPU を絞る
+    volumes:
+      - tts-models:/home/node   # モデルの置き場(作り直しても取り直さない)
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8088/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
 volumes:
   hermes-data:
+  tts-models:
