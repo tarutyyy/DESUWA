@@ -3,7 +3,9 @@ import type { FormEvent, KeyboardEvent } from "react";
 import { MessageCircle, Send } from "lucide-react";
 import { isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { StateMessage } from "./labels.ts";
-import { bubbleKey, hideDelay, homeSay, latestReply, TAP_HINT } from "./bubbleView.ts";
+import { latestReply } from "./bubbleView.ts";
+import { useBubbleStack } from "./useBubbleStack.ts";
+import { SayStack } from "./SayStack.tsx";
 import type { Pose } from "./pose.ts";
 import { mark } from "./perfRun.ts";
 import { SvgCharacter } from "./SvgCharacter.tsx";
@@ -40,11 +42,8 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
     // scrollHeight には枠線が入らない(box-sizing: border-box なので、そのままだと 2px 足りず、1行でもスクロールバーが出る)
     el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
   }, [text]);
-  const [tapLine, setTapLine] = useState<string | null>(null); // タップしたときの一言(返事が無いときだけ)
-  const [visible, setVisible] = useState(false);
   const [murmur, setMurmur] = useState(false); // お茶を飲み終えて、つぶやいている間(絵の姿勢が決める)
   const onPose = useCallback((p: Pose) => setMurmur(p.murmur), []);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const root = useRef<HTMLElement>(null);
   // お嬢様の下限は、入力欄(の上端)にそろえる(入力欄の 25px 上)。描く前に測って、最初から正しい位置に置く(ずれて滑らないように)
   const [belowY, setBelowY] = useState<number | null>(null);
@@ -64,26 +63,11 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
     return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
 
-  // お嬢様の返事が出る・伸びる・終わるたびに、吹き出しを出して、数秒後に消す(待っている間は、出し続ける)
+  // お嬢様の返事は、1〜2 文ずつの吹き出しに分けて、時間をおいて、下から積み上げる(出す順番・時間は useBubbleStack、見た目は SayStack)
   const latest = latestReply(chat.bubbles);
-  const key = bubbleKey(latest);
-  useEffect(() => {
-    if (latest === null) return;
-    setTapLine(null);
-    setVisible(true);
-    clearTimeout(timer.current);
-    const delay = hideDelay(latest);
-    if (delay !== null) timer.current = setTimeout(() => setVisible(false), delay);
-    return () => clearTimeout(timer.current);
-    // key が変わったときだけ動かす(latest は、key から決まる)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
+  const say = useBubbleStack(latest, murmur);
   function tap() {
-    clearTimeout(timer.current);
-    if (latest === null) setTapLine(TAP_HINT);
-    setVisible(true);
-    timer.current = setTimeout(() => setVisible(false), hideDelay(latest ?? { id: "", from: "ojo", text: "", status: "done" }) ?? 5000);
+    say.tap();
   }
 
   async function submit(e: FormEvent) {
@@ -102,7 +86,6 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
 
   // 開発用の調査盤が、足もとの高さ(下端から px)を指定しているときだけ、置き場所を変える
   const placement = feetPx !== null ? { ...HOME_PLACEMENT, y: placementYOf(feetPx, window.innerHeight) } : belowY !== null ? { ...HOME_PLACEMENT, y: belowY } : HOME_PLACEMENT;
-  const say = homeSay(tapLine, latest, visible, murmur);
   return (
     <section ref={root} className="screen home" data-settled={settled} aria-label="ホーム画面">
       <Room date={date} swinging={linked} />
@@ -113,9 +96,7 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
         <button type="button" className="home-touch" style={{ top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
-      <div className="say" data-visible={say.visible} role="status">
-        <span className="say-text">{say.text}</span>
-      </div>
+      <SayStack items={say.items} visible={say.visible} onHold={say.hold} />
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}
         <form className="inputbar" onSubmit={(e) => void submit(e)}>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AUTO_RETURN_MS, shouldEnterChat, shouldReturnHome } from "./screen.ts";
-import { bubbleKey, bubbleLine, hideDelay, latestReply, BUBBLE_MS } from "./bubbleView.ts";
+import { bubbleLine, latestReply } from "./bubbleView.ts";
 import { handAngles } from "./clock.ts";
 import type { Bubble } from "./chatReducer.ts";
 
@@ -39,14 +39,6 @@ test("吹き出し: 待っている間は「…」、頭の空行は見せない
   assert.equal(bubbleLine(b({ status: "failed" })), "返事が届きませんでしたわ…");
   assert.match(bubbleLine(b({ status: "failed", text: "途中まで" })), /^途中まで/);
   assert.equal(bubbleLine(b({ status: "interrupted", text: "続きは" })), "続きは");
-});
-
-test("吹き出し: 待っている間は出し続け、それ以外は数秒で消す。言葉が増えるたびに印が変わる", () => {
-  assert.equal(hideDelay(b({ status: "waiting" })), null);
-  for (const s of ["streaming", "done", "failed", "interrupted"] as const) assert.equal(hideDelay(b({ status: s })), BUBBLE_MS, s);
-  assert.notEqual(bubbleKey(b({ text: "あ" })), bubbleKey(b({ text: "あい" })));
-  assert.notEqual(bubbleKey(b({ status: "streaming" })), bubbleKey(b({ status: "done" })));
-  assert.equal(bubbleKey(null), "");
 });
 
 test("古時計: 15 分きざみに丸める。60 分は次の時へ繰り上げる", () => {
