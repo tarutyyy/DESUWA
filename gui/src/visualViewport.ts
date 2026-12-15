@@ -45,9 +45,9 @@ export function followVisualViewport(): () => void {
   };
 }
 
-// ページを指で動かせないようにする(動かすと、キーボードとの兼ね合いで画面が無秩序に動く)。.log(会話の一覧)と .dbg(開発用)の中だけは、そのまま動かせる。
+// ページを指で動かせないようにする(動かすと、キーボードとの兼ね合いで画面が無秩序に動く)。.log(会話の一覧)・.dbg(開発用)・.say-stack(ホームの吹き出し)の中だけは、そのまま動かせる。
 export function lockPageScroll(): () => void {
-  const lock = (e: TouchEvent) => { if (e.touches.length > 0 && !(e.target instanceof Element && e.target.closest(".log, .dbg"))) e.preventDefault(); };
+  const lock = (e: TouchEvent) => { if (e.touches.length > 0 && !(e.target instanceof Element && e.target.closest(".log, .dbg, .say-stack"))) e.preventDefault(); };
   document.addEventListener("touchmove", lock, { passive: false });
   return () => document.removeEventListener("touchmove", lock);
 }
