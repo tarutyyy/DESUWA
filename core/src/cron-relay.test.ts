@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatEvent } from "./chat-stream.ts";
-import { createCronRelay, extractResponse } from "./cron-relay.ts";
+import { ONE_SHOT_TIMERS, createCronRelay, extractResponse } from "./cron-relay.ts";
 
 const body = (r: string) => `# Cron Job: x\n\n## Prompt\n\n本文の依頼\n\n**Response Characters:** 5\n## Response\n\n${r}\n`;
 async function put(dir: string, job: string, name: string, text: string, ageMs = 60_000) {
@@ -68,4 +68,31 @@ test("フォルダが無くても落ちない", async () => {
   const relay = createCronRelay({ dir: "/nonexistent-cron-dir", publish: () => assert.fail() });
   await relay.scan();
   await relay.scan();
+});
+
+test("既定のタイマーは1回だけ動く(くり返し型だと、確認のたびにタイマーが増え続けて、箱のメモリが尽きる)", async () => {
+  let fired = 0;
+  const h = ONE_SHOT_TIMERS.set(() => { fired++; }, 5);
+  await new Promise((r) => setTimeout(r, 60));
+  ONE_SHOT_TIMERS.clear(h);
+  assert.equal(fired, 1);
+});
+
+test("start のあと、確認が何度回っても、置かれているタイマーは常に1つだけ", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cron-"));
+  const live = new Set<number>();
+  let id = 0;
+  const pending: Array<() => void> = [];
+  const timers = {
+    set: (fn: () => void) => { const n = ++id; live.add(n); pending.push(() => { live.delete(n); fn(); }); return n; },
+    clear: (h: unknown) => { live.delete(h as number); },
+  };
+  const relay = createCronRelay({ dir, publish: () => {}, timers });
+  relay.start();
+  for (let i = 0; i < 5; i++) {
+    pending.shift()!();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(live.size, 1);
+  }
+  relay.stop();
 });

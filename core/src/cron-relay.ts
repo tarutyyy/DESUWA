@@ -6,9 +6,13 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChatEvent } from "./chat-stream.ts";
 import type { Timers } from "./driver.ts";
-import { REAL_TIMERS } from "./sse-channel.ts";
 
 export const CRON_SCAN_INTERVAL_MS = 15_000;
+// 1回だけ動くタイマー。tick が終わるたびに次を置くので、くり返し型(setInterval)だと、毎回タイマーが増え続ける。
+export const ONE_SHOT_TIMERS: Timers = {
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (h) => clearTimeout(h as NodeJS.Timeout),
+};
 // 書き込み途中のファイルを読まないための待ち。これより新しいファイルは、次の確認まで待つ。
 export const CRON_SETTLE_MS = 3_000;
 // 「何も言うことがない」の合図(Hermes の約束)。流さない。
@@ -28,12 +32,12 @@ export function createCronRelay(deps: {
   publish: (e: ChatEvent) => void;
   canSpeak?: () => boolean; // いま画面へ流してよいか(ふつうの会話の返事の途中では流さない)
   now?: () => number;
-  timers?: Timers;
+  timers?: Timers; // set は「1回だけ動く」タイマー(tick が毎回、次を置き直す)
   intervalMs?: number;
   log?: (m: string) => void;
 }) {
   const now = deps.now ?? Date.now;
-  const timers = deps.timers ?? REAL_TIMERS;
+  const timers = deps.timers ?? ONE_SHOT_TIMERS;
   const log = deps.log ?? (() => {});
   const seen = new Set<string>();
   let primed = false;
