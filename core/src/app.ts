@@ -22,7 +22,6 @@ import { headerOne, postGuard, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
 import { createCronRelay } from "./cron-relay.ts";
 import { createInbox, MAX_READ_BODY_BYTES, parsePageQuery, parseReadBody } from "./inbox.ts";
-import type { InboxEntry } from "./inbox.ts";
 import { createSpeechRecorder } from "./speech-recorder.ts";
 import { createHermesHealthPoller } from "./hermes-health.ts";
 import { createLinkHealth } from "./link-health.ts";
@@ -100,16 +99,13 @@ export function createApp(deps: AppDeps) {
   });
   const chatStream = createChatStream({ log });
   const inbox = deps.inbox ? createInbox({ ...deps.inbox, now, log }) : null;
-  // お嬢様の言葉は、受信箱へ入れてから流す。会話と定期の言葉は、別々にまとめる(混ざらないように)。
-  const speak = (kind: InboxEntry["kind"]) =>
-    createSpeechRecorder({ kind, add: (e) => inbox?.add(e) ?? null, publish: (e) => chatStream.publish(e) });
   // Hermes へ発言を渡して run を始め、返事を /chat/stream へ中継する。
   // run の開始は発言の順に1つずつ(順番を保つ)。返事の中継も1つずつ(言葉を混ぜない)。
   const hermes = deps.hermes ? createHermesClient({ ...deps.hermes, log }) : null;
   const relay = hermes
     ? createReplyRelay({
         follow: (runId, onEvent, signal) => hermes.followRun(runId, onEvent, signal),
-        publish: speak("chat"),
+        publish: createSpeechRecorder({ add: (e) => inbox?.add(e) ?? null, publish: (e) => chatStream.publish(e) }), // 受信箱へ入れてから流す
         onReplyEnded: (turn, outcome) => replyEnded(turn, outcome),
         timeoutMs: deps.replyTimeoutMs,
         timers: deps.replyTimers,
@@ -137,7 +133,7 @@ export function createApp(deps: AppDeps) {
     : null;
   // cron の結果は、ふつうの会話の返事が終わっているときだけ流す(言葉が混ざらないように)。
   const cronRelay = deps.cron
-    ? createCronRelay({ dir: deps.cron.dir, publish: speak("cron"), canSpeak: () => pendingReplies === 0, now, timers: deps.cron.timers, intervalMs: deps.cron.intervalMs, log })
+    ? createCronRelay({ dir: deps.cron.dir, publish: (e) => chatStream.publish(e), inbox: inbox ?? undefined, canSpeak: () => pendingReplies === 0, now, timers: deps.cron.timers, intervalMs: deps.cron.intervalMs, log })
     : null;
   let startChain: Promise<unknown> = Promise.resolve();
   const deliver = hermes && relay

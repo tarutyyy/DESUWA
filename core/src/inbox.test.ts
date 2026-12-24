@@ -134,7 +134,7 @@ test("問い合わせと本文の検査", () => {
 
 function recorder(add: (e: InboxEntry) => number | null) {
   const out: ChatEvent[] = [];
-  return { out, say: createSpeechRecorder({ kind: "chat", add, publish: (e) => out.push(e) }) };
+  return { out, say: createSpeechRecorder({ add, publish: (e) => out.push(e) }) };
 }
 
 test("返事は1件にまとめ、保存してから、番号付きで終わりを流す。失敗は届いたところまで", () => {

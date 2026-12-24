@@ -1,7 +1,7 @@
 // 受信箱の窓口を、本物の通信で確かめる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,20 +19,35 @@ async function start(over: Partial<Parameters<typeof createApp>[0]>) {
 }
 const page = async (base: string, q = "") => (await (await fetch(`${base}/inbox${q}`)).json()) as InboxPage;
 
-test("【通し】画面が1つも無いときの定期の言葉が、あとで未読で読める。既読にすると、再起動しても既読のまま", async () => {
+test("【通し】画面が1つも無いときの定期の言葉が、あとで未読で読める。既読にすると、再起動しても既読のまま。止まっている間の言葉は、次の起動で1回だけ入る", async () => {
   const dir = mkdtempSync(join(tmpdir(), "inbox-http-"));
   const inbox = { path: join(dir, "inbox.db") };
   const cron = join(dir, "cron");
   mkdirSync(join(cron, "job"), { recursive: true });
-  const ticks: (() => void)[] = [];
-  const first = await start({ inbox, now: () => Date.now() + 60_000, cron: { dir: cron, timers: { set: (fn) => ticks.push(fn), clear: () => {} } } });
+  let t = Date.UTC(2026, 11, 24);
+  const put = (name: string, text: string) => {
+    const f = join(cron, "job", name);
+    writeFileSync(f, `# x\n\n## Response\n\n${text}\n`);
+    utimesSync(f, t / 1000, t / 1000);
+    t += 60_000;
+  };
+  // コアを起動し、cron の確認を1回済ませる。scan は、もう1回確認する。
+  const boot = async () => {
+    const ticks: (() => void)[] = [];
+    const s = await start({ inbox, now: () => t, cron: { dir: cron, timers: { set: (fn) => ticks.push(fn), clear: () => {} } } });
+    const scan = async () => {
+      ticks.shift()!();
+      while (ticks.length === 0) await new Promise((r) => setTimeout(r, 5));
+    };
+    s.app.startCron();
+    await scan();
+    return { ...s, scan };
+  };
+  put("2026-12-23.md", "受信箱を作る前の言葉");
+  const first = await boot();
   try {
-    first.app.startCron();
-    ticks.shift()!(); // 起動時の確認(いまあるファイルを覚える)
-    while (ticks.length === 0) await new Promise((r) => setTimeout(r, 5));
-    writeFileSync(join(cron, "job", "2026-12-24.md"), "# x\n\n## Response\n\n雨ですわ\n");
-    ticks.shift()!();
-    while (ticks.length === 0) await new Promise((r) => setTimeout(r, 5));
+    put("2026-12-24.md", "雨ですわ");
+    await first.scan();
 
     assert.equal((await first.say("おはよう")).status, 202);
     const p = await page(first.base);
@@ -42,11 +57,22 @@ test("【通し】画面が1つも無いときの定期の言葉が、あとで�
     assert.deepEqual([read.status, await read.json()], [200, { unread: 0 }]);
   } finally { await first.app.stop(); }
 
-  const second = await start({ inbox });
+  const second = await boot();
   try {
     const p = await page(second.base);
     assert.deepEqual([p.messages.length, p.unread], [2, 0]);
   } finally { await second.app.stop(); }
+
+  const missedAt = t;
+  put("2026-12-25.md", "雪ですわ");
+  for (let i = 0; i < 2; i++) {
+    const again = await boot();
+    try {
+      const p = await page(again.base);
+      assert.deepEqual([p.messages.length, p.unread, p.firstUnreadId], [3, 1, 3]);
+      assert.deepEqual(p.messages[2], { id: 3, at: missedAt, who: "ojo", kind: "cron", text: "雪ですわ", status: "done" });
+    } finally { await again.app.stop(); }
+  }
 });
 
 test("窓口の守り: 形の違い・別サイトからの送信よけ・溜めさせない", async () => {
