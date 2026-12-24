@@ -47,15 +47,15 @@ function Main() {
   const core = useCoreState();
   const lastResponseAt = useRef(Date.now()); // 最後の応答(発言・入力中・作業中)の時刻。3 分の無応答の数え直しに使う
   const touch = useCallback(() => { lastResponseAt.current = Date.now(); }, []);
-  const chat = useChat(touch);
   const [screen, setScreen] = useState<Screen>("home");
+  const chat = useChat(touch, screen === "home");
   useEffect(() => (screen === "chat" ? followVisualViewport() : undefined), [screen]); // キーボードが出ても、入力欄が隠れないようにする
   useEffect(lockPageScroll, []);
   const [date, setDate] = useState(() => new Date());
   const prevMode = useRef<Mode | null>(null);
 
   const mode = core.state?.mode ?? null;
-  const hasConversation = chat.bubbles.length > 0;
+  const hasConversation = chat.bubbles.some((b) => !b.past); // 履歴があるだけでは、会話中と数えない
 
   // 調べごと(作業)が始まったら、チャット画面へ
   useEffect(() => {
@@ -95,7 +95,7 @@ function Main() {
       {/* 調査盤の「調査」ボタン(無効): <button type="button" className="limits-toggle" aria-pressed={limits} onClick={toggleLimits}>調査</button> */}
       {screen === "home"
         ? <Home chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} linked={core.status === "open" && !core.lineDozing && !core.faint} date={date} onChat={() => go("chat")} /* feetPx={limits ? feet : null}(調査盤が無効のあいだは渡さない) */ />
-        : <ChatScreen chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} onHome={() => go("home")} />}
+        : <ChatScreen chat={chat} state={core.state} activityStartedAt={core.activityStartedAt} dozing={core.lineDozing} faint={core.faint} linkText={linkText} onHome={() => go("home")} onTouch={touch} />}
     </main>
   );
 }

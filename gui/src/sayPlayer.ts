@@ -9,11 +9,11 @@
 import type { Clip, Voice } from "./voice.ts";
 
 export type Phase = "idle" | "loading" | "speaking" | "reading";
-export type Job = { text: string; speak: boolean };
+export type Job = { text: string; speak: boolean; link?: boolean }; // link = 押すとチャット画面へ移る(未読の知らせ)
 
 export type PlayerDeps = {
   voice: Pick<Voice, "prefetch" | "prepare" | "play" | "stop">;
-  show: (text: string) => void; // 吹き出しを1個出す(音が鳴り始めた瞬間に呼ばれる)
+  show: (text: string, link: boolean) => void; // 吹き出しを1個出す(音が鳴り始めた瞬間に呼ばれる)
   onPhase: (phase: Phase) => void;
   onDrained: () => void; // 順番待ちが空になって、最後の吹き出しの読み(鳴り)も終わった
   readMs: (text: string) => number;
@@ -55,7 +55,7 @@ export function createSayPlayer(deps: PlayerDeps) {
           const ok = await wait(playing.started);
           if (stopped) return;
           if (ok === true) {
-            deps.show(job.text);
+            deps.show(job.text, job.link === true);
             setPhase("speaking");
             await wait(playing.ended);
             playing.stop(); // 早送りのとき、鳴っている音を止める
@@ -63,7 +63,7 @@ export function createSayPlayer(deps: PlayerDeps) {
           }
           playing.stop(); // 鳴らせなかった(または早送り): 声なしの進み方へ
         }
-        deps.show(job.text);
+        deps.show(job.text, job.link === true);
         setPhase("reading");
         await wait(sleep(deps.readMs(job.text)));
         if (stopped) return;
@@ -89,6 +89,8 @@ export function createSayPlayer(deps: PlayerDeps) {
       skipNow?.();
       return queue.length > 0;
     },
+    // 順番待ちの、未読の知らせを取り下げる(読み終えたとき)
+    dropLinks() { for (let i = queue.length - 1; i >= 0; i--) if (queue[i]!.link) queue.splice(i, 1); },
     pending: () => queue.length,
     busy: () => running,
     phase: () => phase,

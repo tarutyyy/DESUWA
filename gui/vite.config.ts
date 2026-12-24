@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 
 // 開発用の中継先。箱の中では http://core:8080(compose.dev.yaml が CORE_URL で渡す)。
 const core = process.env.CORE_URL ?? "http://127.0.0.1:8080";
-const paths = ["/health", "/state/stream", "/chat", "/chat/stream", "/chat/limits", "/events", "/tts"];
+const paths = ["/health", "/state/stream", "/chat", "/chat/stream", "/chat/limits", "/events", "/inbox", "/tts"];
 
 export default defineConfig({
   plugins: [react()],

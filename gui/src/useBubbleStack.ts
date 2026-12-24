@@ -13,7 +13,9 @@ import type { Voice } from "./voice.ts";
 // - 返事がまだ届いている途中でも、文が終わったぶんから列に入れる(全部届くのを待たない)。
 // - 出した吹き出しは、履歴として残す(古いものは、画面側が上へなぞって見る)。最後の1個が済んでから約 5 秒で、全体を消す。
 // - 返事を待っている間は「…」を出し続ける。
-export type SayItem = { id: number; text: string; waiting?: boolean };
+export type SayItem = { id: number; text: string; waiting?: boolean; link?: boolean }; // link = 押すとチャット画面へ移る(未読の知らせ)
+export type Notice = { key: number; text: string };
+const NOTICE_DELAY_MS = 600; // 画面が落ち着いてから言う
 const MAX_ITEMS = 40;
 
 export type BubbleStack = {
@@ -24,7 +26,7 @@ export type BubbleStack = {
   hold: (on: boolean) => void; // 吹き出しをなぞっている間は、消さない
 };
 
-export function useBubbleStack(latest: Bubble | null, murmur: boolean, voice: Voice): BubbleStack {
+export function useBubbleStack(latest: Bubble | null, murmur: boolean, voice: Voice, notice: Notice | null = null): BubbleStack {
   const nextId = useRef(1);
   const [items, setItems] = useState<SayItem[]>(() => {
     // この画面を開いた時点で、すでに返事があれば、履歴に入れておく(順番に出し直しはしない。声も出さない)
@@ -53,9 +55,9 @@ export function useBubbleStack(latest: Bubble | null, murmur: boolean, voice: Vo
       readMs,
       onPhase: setPhase,
       onDrained: scheduleHide,
-      show: (text) => {
+      show: (text, link) => {
         clearTimeout(hideT.current);
-        setItems((list) => [...list.filter((i) => !i.waiting), { id: nextId.current++, text }].slice(-MAX_ITEMS));
+        setItems((list) => [...list.filter((i) => !i.waiting), { id: nextId.current++, text, link }].slice(-MAX_ITEMS));
         setVisible(true);
       },
     });
@@ -99,6 +101,20 @@ export function useBubbleStack(latest: Bubble | null, murmur: boolean, voice: Vo
     if (murmur && !wasMurmur.current) enqueue([{ text: TEA_MURMUR, speak: false }]);
     wasMurmur.current = murmur;
   }, [murmur, enqueue]);
+
+  // 未読の知らせ(声は付けない): 言うのは、合図(key)が変わったときと、この画面を開いたときだけ。未読が無くなったら、残った知らせも消す
+  const noticeKey = notice?.key ?? null;
+  useEffect(() => {
+    if (notice === null) {
+      player.current?.dropLinks();
+      setItems((list) => (list.some((i) => i.link) ? list.filter((i) => !i.link) : list));
+      return;
+    }
+    const t = setTimeout(() => enqueue([{ text: notice.text, speak: false, link: true }]), NOTICE_DELAY_MS);
+    return () => clearTimeout(t);
+    // 文(数)が変わっただけでは、言い直さない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noticeKey, enqueue]);
 
   // 最初から返事があった画面は、数秒たったら消す
   useEffect(() => { if (latest !== null) scheduleHide(); // eslint-disable-next-line react-hooks/exhaustive-deps

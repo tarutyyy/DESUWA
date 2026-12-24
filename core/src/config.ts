@@ -19,6 +19,10 @@ export const config = {
   // 声の合成(irodori-cpu)の宛先。無ければ、声は出さない。
   ttsUrl: process.env.TTS_URL,
   ttsInstructions: process.env.TTS_INSTRUCTIONS,
+  // 受信箱(会話の期限つき保存)のファイル。無ければ、何も保存しない。
+  inboxPath: process.env.INBOX_PATH,
+  // 保存する日数。省略なら30日。過ぎたものは消える(1 以上の整数でなければ、起動しない)。
+  inboxRetentionDays: process.env.INBOX_RETENTION_DAYS ? Number(process.env.INBOX_RETENTION_DAYS) : undefined,
   // 画面(ビルドした静的ファイル)のフォルダ。無ければ、画面は配らず、窓口だけで動く。
   guiDir: process.env.GUI_DIR ?? "gui-dist",
 };

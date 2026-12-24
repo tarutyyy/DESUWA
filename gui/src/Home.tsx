@@ -4,6 +4,7 @@ import { MessageCircle, Send } from "lucide-react";
 import { isTouchDevice, shouldSendOnKey } from "./chatInput.ts";
 import type { StateMessage } from "./labels.ts";
 import { latestReply } from "./bubbleView.ts";
+import { noticeText } from "./history.ts";
 import { useBubbleStack } from "./useBubbleStack.ts";
 import { SayStack } from "./SayStack.tsx";
 import type { Pose } from "./pose.ts";
@@ -67,7 +68,8 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
   // お嬢様の返事は、1〜2 文ずつの吹き出しに分けて、時間をおいて、下から積み上げる(出す順番・時間は useBubbleStack、見た目は SayStack)
   const latest = latestReply(chat.bubbles);
   const voice = useVoice();
-  const say = useBubbleStack(latest, murmur, voice);
+  const unread = chat.unseen.length;
+  const say = useBubbleStack(latest, murmur, voice, unread > 0 ? { key: chat.away, text: noticeText(unread) } : null);
   function tap() {
     voice.unlock();
     say.tap();
@@ -100,7 +102,7 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
         <button type="button" className="home-touch" style={{ top: `${placement.y * 100}%` }} onClick={tap} aria-label="お嬢様に触れる" />
         {dozing && <span className="zzz" aria-hidden="true">Zzz</span>}
       </div>
-      <SayStack items={say.items} visible={say.visible} onHold={say.hold} />
+      <SayStack items={say.items} visible={say.visible} onHold={say.hold} onLink={onChat} />
       <div className="dock">
         {chat.notice !== null && <p className="dock-notice" role="alert">{chat.notice}</p>}
         <form className="inputbar" onSubmit={(e) => void submit(e)}>
@@ -116,7 +118,7 @@ export function Home({ chat, state, activityStartedAt = null, dozing, faint, lin
           />
           {/* 何も入力していないときは、チャット画面へ移る吹き出し。入力が始まったら、送る紙飛行機 */}
           {text.trim() === ""
-            ? <button key="chat" type="button" className="send" onClick={onChat} aria-label="チャット画面へ"><MessageCircle size={20} aria-hidden="true" /></button>
+            ? <button key="chat" type="button" className="send" onClick={onChat} aria-label={unread > 0 ? `チャット画面へ(未読 ${unread} 件)` : "チャット画面へ"}><MessageCircle size={20} aria-hidden="true" />{unread > 0 && <span className="badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}</button>
             : <button key="send" type="submit" className="send" aria-label="送る"><Send size={20} aria-hidden="true" /></button>}
         </form>
       </div>
