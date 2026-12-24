@@ -41,13 +41,15 @@ services:
       core:
         condition: service_healthy   # 通知の受け口を先に立てる
 
+  # 保存場所の下ごしらえ。受信箱の置き場は、コアの利用者(10000)の持ち物にする。
   # cron の出力フォルダを先に作る(コアが読み取り専用で見せてもらう。無いと、初回の起動でコアが立ち上がれない)。
   # 持ち主は Hermes の利用者(10000)にそろえる。ここを変えると、Hermes が出力を書けなくなる。
   hermes-init:
     image: busybox:1.37
-    command: ["sh", "-c", "mkdir -p /d/cron/output && chown 10000:10000 /d/cron /d/cron/output"]
+    command: ["sh", "-c", "mkdir -p /d/cron/output && chown 10000:10000 /d/cron /d/cron/output /c"]
     volumes:
       - hermes-data:/d
+      - core-data:/c
     restart: "no"
 
   core:
@@ -64,6 +66,8 @@ services:
       HERMES_API_KEY: ${API_SERVER_KEY:?}
       HOOK_SECRET: ${HOOK_SECRET:?}
       CRON_OUTPUT_DIR: /hermes-cron-output   # 朝の一言など、cron の結果を、お嬢様の発言として画面へ流す
+      INBOX_PATH: /data/inbox.db   # 受信箱(会話を 30 日だけ保存する)
+      INBOX_RETENTION_DAYS: ${INBOX_RETENTION_DAYS:-30}
     # Hermes の cron の出力だけを、読み取り専用で見せる(鍵などの入った他の場所は見せない)。
     volumes:
       - type: volume
@@ -72,6 +76,7 @@ services:
         read_only: true
         volume:
           subpath: cron/output
+      - core-data:/data   # 会話の本文が入る。ほかの箱には見せない
     depends_on:
       hermes-init:
         condition: service_completed_successfully
@@ -86,3 +91,4 @@ services:
 
 volumes:
   hermes-data:
+  core-data:

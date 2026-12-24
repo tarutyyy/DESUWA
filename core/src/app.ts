@@ -21,6 +21,8 @@ import { createHookHandler, MAX_BODY_BYTES } from "./hook-handler.ts";
 import { headerOne, postGuard, readBody, replyStatus } from "./http-util.ts";
 import { MAX_CONNECTIONS } from "./sse-channel.ts";
 import { createCronRelay } from "./cron-relay.ts";
+import { createInbox, MAX_READ_BODY_BYTES, parsePageQuery, parseReadBody } from "./inbox.ts";
+import { createSpeechRecorder } from "./speech-recorder.ts";
 import { createHermesHealthPoller } from "./hermes-health.ts";
 import { createLinkHealth } from "./link-health.ts";
 import { createStateStream } from "./state-stream.ts";
@@ -41,9 +43,20 @@ export type AppDeps = {
   hermesHealth?: { intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の /health を定期に見る(居眠りの条件)。省略すると見ない(試験・開発用)
   linkTimers?: Timers; // 返事の失敗による不調の期限のタイマー(試験で差し替える)
   cron?: { dir: string; intervalMs?: number; timers?: Timers }; // 指定すると、Hermes の cron の結果(朝の一言など)を、お嬢様の発言として画面へ流す。省略すると見ない
+  inbox?: { path: string; retentionDays?: number; timers?: Timers }; // 指定すると、会話を期限つきで保存する(受信箱)。省略すると、何も保存しない
   guiDir?: string; // 画面(ビルドした静的ファイル)のフォルダ。省略すると、画面は配らない(404)
   maxChatChars?: number; // 1回の発言の長さの上限(字)。省略すると 65,536
 };
+
+// 受信箱の答え。null(保存場所が使えない)なら 503。会話の本文なので、途中やブラウザに溜めさせない。
+function replyJson(res: ServerResponse, value: unknown) {
+  if (value === null) {
+    res.writeHead(503).end();
+    return;
+  }
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(value));
+}
 
 type Channel = ReturnType<typeof createStateStream>;
 
@@ -85,13 +98,14 @@ export function createApp(deps: AppDeps) {
     onEvent: (event) => driver.submit(event),
   });
   const chatStream = createChatStream({ log });
+  const inbox = deps.inbox ? createInbox({ ...deps.inbox, now, log }) : null;
   // Hermes へ発言を渡して run を始め、返事を /chat/stream へ中継する。
   // run の開始は発言の順に1つずつ(順番を保つ)。返事の中継も1つずつ(言葉を混ぜない)。
   const hermes = deps.hermes ? createHermesClient({ ...deps.hermes, log }) : null;
   const relay = hermes
     ? createReplyRelay({
         follow: (runId, onEvent, signal) => hermes.followRun(runId, onEvent, signal),
-        publish: (e) => chatStream.publish(e),
+        publish: createSpeechRecorder({ add: (e) => inbox?.add(e) ?? null, publish: (e) => chatStream.publish(e) }), // 受信箱へ入れてから流す
         onReplyEnded: (turn, outcome) => replyEnded(turn, outcome),
         timeoutMs: deps.replyTimeoutMs,
         timers: deps.replyTimers,
@@ -119,7 +133,7 @@ export function createApp(deps: AppDeps) {
     : null;
   // cron の結果は、ふつうの会話の返事が終わっているときだけ流す(言葉が混ざらないように)。
   const cronRelay = deps.cron
-    ? createCronRelay({ dir: deps.cron.dir, publish: (e) => chatStream.publish(e), canSpeak: () => pendingReplies === 0, now, timers: deps.cron.timers, intervalMs: deps.cron.intervalMs, log })
+    ? createCronRelay({ dir: deps.cron.dir, publish: (e) => chatStream.publish(e), inbox: inbox ?? undefined, canSpeak: () => pendingReplies === 0, now, timers: deps.cron.timers, intervalMs: deps.cron.intervalMs, log })
     : null;
   let startChain: Promise<unknown> = Promise.resolve();
   const deliver = hermes && relay
@@ -146,7 +160,9 @@ export function createApp(deps: AppDeps) {
   const chat = createChatHandler({ maxChars: deps.maxChatChars, log, onMessage: (m) => {
       chatFlow.handle(m); // 失敗したら、ここで投げる(流さない)
       // 返事の言葉より先に届く(返事は、このあとの通信で始まる)。名札は、送った画面が自分の発言を見分けるため。
-      chatStream.publish({ type: "user.said", text: m.parts[0].text, from: m.clientId ?? null });
+      const text = m.parts[0].text;
+      const id = inbox?.add({ who: "me", kind: "chat", text, status: "done" }) ?? null;
+      chatStream.publish({ type: "user.said", text, from: m.clientId ?? null, ...(id === null ? {} : { id }) });
     } });
   const events = createEventsHandler({ onEvent: (event) => driver.submit(event), log });
 
@@ -193,7 +209,7 @@ export function createApp(deps: AppDeps) {
       res.end(JSON.stringify(chat.limits()));
       return;
     }
-    if (req.url === "/chat" || req.url === "/events") {
+    if (req.url === "/chat" || req.url === "/events" || req.url === "/inbox/read") {
       const guard = req.method === "POST" ? postGuard(req.headers) : null;
       if (guard !== null) {
         res.writeHead(guard, { connection: "close" }).end();
@@ -209,6 +225,31 @@ export function createApp(deps: AppDeps) {
     if (req.url === "/events") {
       const body = await readBody(req, MAX_EVENTS_BODY_BYTES);
       replyStatus(req, res, events.handle({ method: req.method, body }).status);
+      return;
+    }
+    if (inbox && (req.url === "/inbox" || req.url?.startsWith("/inbox?"))) {
+      if (req.method !== "GET") {
+        res.writeHead(405).end();
+        return;
+      }
+      const q = parsePageQuery(new URL(req.url, "http://core").searchParams);
+      if (q === null) {
+        res.writeHead(400).end();
+        return;
+      }
+      replyJson(res, inbox.page(q.before, q.limit));
+      return;
+    }
+    if (inbox && req.url === "/inbox/read") {
+      const body = await readBody(req, MAX_READ_BODY_BYTES);
+      const upTo = parseReadBody(body);
+      if (req.method !== "POST") replyStatus(req, res, 405);
+      else if (body.length > MAX_READ_BODY_BYTES) replyStatus(req, res, 413);
+      else if (upTo === null) replyStatus(req, res, 400);
+      else {
+        const unread = inbox.markRead(upTo);
+        replyJson(res, unread === null ? null : { unread });
+      }
       return;
     }
     if (staticFiles) {
@@ -227,6 +268,7 @@ export function createApp(deps: AppDeps) {
     driver.stop();
     stream.closeAll();
     chatStream.closeAll();
+    inbox?.close(); // 言葉を流す役を、すべて止めたあとで閉じる
     return new Promise((resolve) => {
       server.close(() => resolve());
       server.closeAllConnections();
