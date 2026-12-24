@@ -55,10 +55,17 @@ docker exec desuwa-hermes-1 sh -c 'grep -i tool /opt/data/logs/agent.log | tail 
 - **今の限界**: 朝の一言の間、お嬢様の状態(話している動き)は変わらない。言葉だけが出る。
 - **記憶**: `deploy/hermes/SOUL.md` の「覚えること・思い出すこと」で、記憶の道具と過去会話の検索を使うよう指示している。効き具合を見て、文面を直す。覚えた内容は `docker compose exec hermes sh -c 'cat /opt/data/memories/*.md'` で読める。
 
+## 受信箱(会話の保存。2026-12-24 追加)
+
+- 旦那様の発言とお嬢様の言葉を、コアが `core-data` の中の `/data/inbox.db`(SQLite)に保存する。**30 日**を過ぎたものは、起動時と 1 日 1 回の確認で、未読でも消える。日数は `.env` の `INBOX_RETENTION_DAYS` で変えられる。
+- 見る: `curl http://<ミニ PC の Tailscale 名>/inbox`(新しい 50 件と、未読の数)。
+- 保存できないときは、会話は続き、コアのログに `inbox:` の行が出る(本文は出ない)。
+- Hermes 自身が持つ過去の会話と cron の結果は、ここでは消えない。
+
 ## 安全の前提
 
 - 公開は Tailscale の中だけ(`tailscale serve`。`funnel` は使わない)。核はホストの 127.0.0.1 にだけ開く。Hermes の箱は、ホストへ公開しない。
-- 画面と会話は、認証なし。Tailscale につながれる端末なら、読み書きできる。この端末(ミニ PC)を、ほかの人と共有しない。
+- 画面と会話は、認証なし。Tailscale につながれる端末なら、読み書きできる。受信箱に残っている過去の会話も読める。この端末(ミニ PC)を、ほかの人と共有しない。
 - `/chat` と `/events` は、`Content-Type: application/json` の送信だけ受ける(別サイトのページから勝手に送られるのを防ぐ)。
 - `.env`(`API_SERVER_KEY`・`HOOK_SECRET`)は、権限 600。Git に入れない。
 - Hermes は `terminal` の道具を持つ。会話の送り手は、旦那様だけの前提。web 検索を足すときは、検索結果の中の指示に従う危険に注意する。
