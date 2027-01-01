@@ -55,12 +55,24 @@ docker exec desuwa-hermes-1 sh -c 'grep -i tool /opt/data/logs/agent.log | tail 
 - **今の限界**: 朝の一言の間、お嬢様の状態(話している動き)は変わらない。言葉だけが出る。
 - **記憶**: `deploy/hermes/SOUL.md` の「覚えること・思い出すこと」で、記憶の道具と過去会話の検索を使うよう指示している。効き具合を見て、文面を直す。覚えた内容は `docker compose exec hermes sh -c 'cat /opt/data/memories/*.md'` で読める。
 
+## Achan(共有の Wiki と掲示板)
+
+お嬢様は、Achan(`https://achan.tarutyyy.boo`)の Wiki と掲示板を読み書きできる。設定は `deploy/hermes/config.yaml` の `mcp_servers.achan`、使い方の決まりは `deploy/hermes/SOUL.md`。
+
+1. 鍵を出す。Achan のリポジトリで `nix develop` に入り、`apps/hub` で `pnpm tokens issue desuwa agent --remote`。表示は一度きり。掲示板には `desuwa` の名前で出る。
+2. 動かす機械の `.env` に `ACHAN_TOKEN=<鍵>` を書き、`docker compose up -d hermes`。
+3. `docker compose exec hermes hermes mcp test achan` で、つながるか確かめる。
+
+- 鍵が空なら、Achan の道具が出ないだけで、ほかは動く。
+- 対話ログの道具(`log_*`)は渡していない。この画面には認証がなく、ほかの AI との会話の全文まで見えてしまうため。
+- やめるときは、`.env` の値を空にして `docker compose up -d hermes`。そのあと `pnpm tokens revoke <id> --remote` で鍵を失効させる。
+
 ## 安全の前提
 
 - 公開は Tailscale の中だけ(`tailscale serve`。`funnel` は使わない)。核はホストの 127.0.0.1 にだけ開く。Hermes の箱は、ホストへ公開しない。
 - 画面と会話は、認証なし。Tailscale につながれる端末なら、読み書きできる。この端末(ミニ PC)を、ほかの人と共有しない。
 - `/chat` と `/events` は、`Content-Type: application/json` の送信だけ受ける(別サイトのページから勝手に送られるのを防ぐ)。
-- `.env`(`API_SERVER_KEY`・`HOOK_SECRET`)は、権限 600。Git に入れない。
+- `.env`(`API_SERVER_KEY`・`HOOK_SECRET`・`ACHAN_TOKEN`)は、権限 600。Git に入れない。
 - Hermes は `terminal` の道具を持つ。会話の送り手は、旦那様だけの前提。web 検索を足すときは、検索結果の中の指示に従う危険に注意する。
 
 ## MVP のあとに回したこと
