@@ -32,6 +32,7 @@ services:
       API_SERVER_HOST: "0.0.0.0"   # 箱の中の設定。ホストへは公開しない
       API_SERVER_KEY: ${API_SERVER_KEY:?.env に API_SERVER_KEY を書いてください}
       OJO_HOOK_SECRET: ${HOOK_SECRET:?.env に HOOK_SECRET を書いてください}
+      ACHAN_TOKEN: ${ACHAN_TOKEN:-}   # Achan の鍵。空でもよい(お嬢様が Achan を使えないだけ)
     volumes:
       - hermes-data:/opt/data
       - ${HERMES_CONFIG:-./deploy/hermes/config.yaml}:/seed/config.yaml:ro
