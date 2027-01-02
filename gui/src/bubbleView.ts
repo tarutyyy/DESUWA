@@ -4,9 +4,9 @@ import type { Bubble } from "./chatReducer.ts";
 export const TEA_MURMUR = "美味ですわ"; // お茶を飲み終えたときの、つぶやき(返事ではなく、お嬢様の振る舞い)
 export const TAP_HINT = "なにかご用ですの?"; // 返事の履歴がまだ無いときに、キャラクターをタップしたときの一言(仮)
 
-// お嬢様の、いちばん新しい発言。無ければ null。
+// お嬢様の、いちばん新しい発言。無ければ null。履歴から戻した言葉は数えない(古い言葉を、ホームで言い直さないため)。
 export function latestReply(bubbles: readonly Bubble[]): Bubble | null {
-  for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i]!.from === "ojo") return bubbles[i]!;
+  for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i]!.from === "ojo" && !bubbles[i]!.past) return bubbles[i]!;
   return null;
 }
 

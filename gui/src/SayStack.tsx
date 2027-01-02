@@ -8,17 +8,19 @@ import type { SayItem } from "./useBubbleStack.ts";
 const HEAD_TOP = 0.13; // 髪のてっぺんは、キャラクターの絵の上から、約 13%
 const GAP_PX = 14; // 頭と、いちばん新しい吹き出しのしっぽの、すき間
 
-function Item({ item }: { item: SayItem }) {
+function Item({ item, onLink }: { item: SayItem; onLink: () => void }) {
   const [enter, setEnter] = useState(true); // 入ってくるときは、高さ 0 から伸ばす(ほかのものが、なめらかに押し上がる)
   useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => setEnter(false))); return () => cancelAnimationFrame(id); }, []);
   return (
     <div className="say-item" data-enter={enter} data-waiting={item.waiting === true}>
-      <div className="say-in"><div className="say-bubble">{item.text}</div></div>
+      <div className="say-in">{item.link
+        ? <button type="button" className="say-bubble say-link" onClick={onLink}>{item.text}<b>押して読む</b></button>
+        : <div className="say-bubble">{item.text}</div>}</div>
     </div>
   );
 }
 
-export function SayStack({ items, visible, onHold }: { items: readonly SayItem[]; visible: boolean; onHold: (on: boolean) => void }) {
+export function SayStack({ items, visible, onHold, onLink }: { items: readonly SayItem[]; visible: boolean; onHold: (on: boolean) => void; onLink: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stack = useRef<HTMLDivElement>(null);
   const wheelT = useRef(0);
@@ -72,7 +74,7 @@ export function SayStack({ items, visible, onHold }: { items: readonly SayItem[]
         onPointerCancel={() => onHold(false)}
         onWheel={() => { onHold(true); window.clearTimeout(wheelT.current); wheelT.current = window.setTimeout(() => onHold(false), 600); }}
       >
-        {[...items].reverse().map((it) => <Item key={it.id} item={it} />)}
+        {[...items].reverse().map((it) => <Item key={it.id} item={it} onLink={onLink} />)}
       </div>
     </div>
   );

@@ -2,13 +2,13 @@
   color-scheme: light dark;
   --bg: #fafafa; --fg: #1d1d1f; --muted: #6b6b73;
   --gray: #e4e4e8; --blue: #cfe3ff; --green: #cdeed3; --orange: #ffe0b8; --pink: #ffd3e4; --red: #ffcdcd;
-  --border: #c9c9d0;
+  --border: #c9c9d0; --accent-text: #8a3a50;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17171a; --fg: #ececf1; --muted: #9a9aa5;
     --gray: #34343a; --blue: #1f3a5f; --green: #1f4a2c; --orange: #5a3b12; --pink: #5a2640; --red: #5a2323;
-    --border: #4a4a52;
+    --border: #4a4a52; --accent-text: #e08aa0;
   }
 }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
@@ -23,6 +23,11 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); }
 .bubble[data-from="me"] { align-self: flex-end; background: var(--blue); }
 .bubble[data-from="ojo"] { align-self: flex-start; background: var(--gray); }
+.day, .older { align-self: center; } .day { margin: 6px 0 0; font-size: 0.75rem; color: var(--muted); }
+.log > * { flex: none; }
+.unread { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; }
+.unread::before, .unread::after { content: ""; flex: 1; height: 1px; background: currentColor; }
+.time { margin-top: -6px; padding: 0 4px; font-size: 0.75rem; color: var(--muted); } .time[data-from="me"] { align-self: flex-end; }
 .bubble[data-status="failed"] { background: var(--red); }
 .bubble[data-status="waiting"] { color: var(--muted); letter-spacing: 0.2em; }
 .failed { color: var(--muted); }
@@ -96,6 +101,8 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .say-item[data-enter="true"] { grid-template-rows: 0fr; opacity: 0; }
 .say-in { min-height: 0; overflow: hidden; padding: 5px 10px 13px; display: flex; justify-content: center; max-width: 100%; }
 .say-bubble { position: relative; width: max-content; max-width: 330px; transform-origin: 50% 0; background: #fffdf8; color: #2a2433; border-radius: 22px; padding: 12px 18px; font-size: 0.9375rem; line-height: 1.6; box-shadow: 0 5px 14px rgba(0, 0, 0, .22); overflow-wrap: anywhere; white-space: pre-wrap; }
+.say-link { border: 0; font: inherit; font-size: 0.9375rem; line-height: 1.6; text-align: left; cursor: pointer; } .say-link b { display: block; font-size: 0.8125rem; color: #8a3a50; }
+.say-link:focus-visible { outline: 2px solid #8a3a50; outline-offset: -4px; }
 .say-item[data-waiting="true"] .say-bubble { letter-spacing: .2em; }
 /* しっぽは、いちばん新しい吹き出しだけ */
 .say-item:first-child .say-bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 16px; height: 16px; background: #fffdf8; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
@@ -107,7 +114,8 @@ html, body { overscroll-behavior: none; position: fixed; left: 0; right: 0; over
 .inputbar { display: flex; align-items: flex-end; gap: 8px; flex: 1; min-width: 0; }
 .inputbar textarea { flex: 1; min-width: 0; box-sizing: border-box; resize: none; overflow-y: auto; max-height: calc(1.4em * 5 + 20px); line-height: 1.4; display: block; background: rgba(18, 18, 28, .65); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .22); border-radius: 22px; color: #fff; font: inherit; font-size: 1rem; line-height: 1.4; padding: 9px 16px; }
 .inputbar textarea::placeholder { color: rgba(255, 255, 255, .55); }
-.send { display: inline-flex; align-items: center; justify-content: center; background: #7b3f4a; color: #fff; border: 0; border-radius: 999px; width: 44px; min-height: 40px; padding: 0; cursor: pointer; }
+.badge { position: absolute; top: -6px; right: -6px; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #fffdf8; color: #8a3a50; font: 700 13px/22px "Noto Sans JP", system-ui, sans-serif; text-align: center; }
+.send { position: relative; display: inline-flex; align-items: center; justify-content: center; background: #7b3f4a; color: #fff; border: 0; border-radius: 999px; width: 44px; min-height: 40px; padding: 0; cursor: pointer; }
 .send:disabled { opacity: .5; cursor: default; }
 
 /* チャット画面: テキスト中心。小さなキャラクターが、上の端に残る */

@@ -8,7 +8,9 @@ import { HOLD_MS, readMs, splitReply } from "./bubbleStack.ts";
 // - 返事がまだ届いている途中でも、文が終わったぶんから出す(全部届くのを待たない)。
 // - 出した吹き出しは、履歴として残す(古いものは、画面側が上へなぞって見る)。最後の1個から約 5 秒で、全体を消す。
 // - 返事を待っている間は「…」を出し続ける。タップ・お茶のつぶやきも、同じ列に並べる。
-export type SayItem = { id: number; text: string; waiting?: boolean };
+export type SayItem = { id: number; text: string; waiting?: boolean; link?: boolean }; // link = 押すとチャット画面へ移る(未読の知らせ)
+export type Notice = { key: number; text: string };
+const NOTICE_DELAY_MS = 600; // 画面が落ち着いてから言う
 const MAX_ITEMS = 40;
 
 export type BubbleStack = {
@@ -18,7 +20,7 @@ export type BubbleStack = {
   hold: (on: boolean) => void; // 吹き出しをなぞっている間は、消さない
 };
 
-export function useBubbleStack(latest: Bubble | null, murmur: boolean): BubbleStack {
+export function useBubbleStack(latest: Bubble | null, murmur: boolean, notice: Notice | null = null): BubbleStack {
   const nextId = useRef(1);
   const [items, setItems] = useState<SayItem[]>(() => {
     // この画面を開いた時点で、すでに返事があれば、履歴に入れておく(順番に出し直しはしない)
@@ -27,7 +29,7 @@ export function useBubbleStack(latest: Bubble | null, murmur: boolean): BubbleSt
     return splitReply(bubbleLine(latest), true).map((text) => ({ id: nextId.current++, text }));
   });
   const [visible, setVisible] = useState(latest !== null);
-  const queue = useRef<string[]>([]);
+  const queue = useRef<{ text: string; link?: boolean }[]>([]);
   const pumping = useRef(false);
   const nextAt = useRef(0); // 次の吹き出しを出してよい時刻(前のを読む時間が済むまで)
   const pumpT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -50,16 +52,17 @@ export function useBubbleStack(latest: Bubble | null, murmur: boolean): BubbleSt
     const wait = nextAt.current - Date.now();
     if (wait > 0) { pumpT.current = setTimeout(pump, wait); return; }
     queue.current.shift();
+    const { text, link } = t;
     clearTimeout(hideT.current);
-    nextAt.current = Date.now() + readMs(t);
-    setItems((list) => [...list.filter((i) => !i.waiting), { id: nextId.current++, text: t }].slice(-MAX_ITEMS));
+    nextAt.current = Date.now() + readMs(text);
+    setItems((list) => [...list.filter((i) => !i.waiting), { id: nextId.current++, text, link }].slice(-MAX_ITEMS));
     setVisible(true);
-    pumpT.current = setTimeout(pump, queue.current.length > 0 ? readMs(t) : 0);
+    pumpT.current = setTimeout(pump, queue.current.length > 0 ? readMs(text) : 0);
   }, [scheduleHide]);
 
-  const enqueue = useCallback((lines: string[]) => {
+  const enqueue = useCallback((lines: string[], link = false) => {
     if (lines.length === 0) return;
-    queue.current.push(...lines);
+    queue.current.push(...lines.map((text) => ({ text, link })));
     if (!pumping.current) pump();
   }, [pump]);
 
@@ -93,6 +96,20 @@ export function useBubbleStack(latest: Bubble | null, murmur: boolean): BubbleSt
     if (murmur && !wasMurmur.current) enqueue([TEA_MURMUR]);
     wasMurmur.current = murmur;
   }, [murmur, enqueue]);
+
+  // 未読の知らせ: 言うのは、合図(key)が変わったときと、この画面を開いたときだけ。未読が無くなったら、残った知らせも消す
+  const noticeKey = notice?.key ?? null;
+  useEffect(() => {
+    if (notice === null) {
+      queue.current = queue.current.filter((q) => !q.link);
+      setItems((list) => (list.some((i) => i.link) ? list.filter((i) => !i.link) : list));
+      return;
+    }
+    const t = setTimeout(() => enqueue([notice.text], true), NOTICE_DELAY_MS);
+    return () => clearTimeout(t);
+    // 文(数)が変わっただけでは、言い直さない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noticeKey, enqueue]);
 
   // 最初から返事があった画面は、数秒たったら消す
   useEffect(() => { if (latest !== null) scheduleHide(); return () => { clearTimeout(hideT.current); clearTimeout(pumpT.current); }; // eslint-disable-next-line react-hooks/exhaustive-deps
