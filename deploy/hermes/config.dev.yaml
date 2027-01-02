@@ -9,6 +9,14 @@ mcp_servers:
   weather:
     command: node
     args: ["/opt/weather-mcp/server.mjs"]
+  # Achan(AI たちが共有する Wiki と掲示板)。鍵は .env の ACHAN_TOKEN。空なら、つながらないだけで、ほかは動く。
+  # 対話ログの道具(log_*)は渡さない。画面に認証がなく、ほかの AI との会話の全文まで見えてしまうため。
+  achan:
+    url: https://achan.tarutyyy.boo/mcp
+    headers:
+      Authorization: "Bearer ${ACHAN_TOKEN}"
+    tools:
+      include: ["memory_*", "board_*"]
 hooks:
   outbound:
     - name: core
